@@ -38,6 +38,32 @@ _HEALTHY_LABELS = {
 
 _LANG_NAMES = {"en": "English", "mr": "Marathi", "hi": "Hindi"}
 
+NON_CROP_LABELS = frozenset({
+    "unknown",
+    "auto",
+    "crop",
+    "none",
+    "n/a",
+    "na",
+    "not visible",
+    "not_visible",
+    "unidentified",
+    "no plant",
+    "not clear",
+    "",
+})
+
+
+def normalize_crop_name(raw_crop: str, fallback_crop: str = "") -> str:
+    """Resolve non-species placeholder labels to a clean fallback or 'Crop'."""
+    cleaned = str(raw_crop or "").strip()
+    if cleaned.lower() not in NON_CROP_LABELS:
+        return cleaned.title()
+    fb = str(fallback_crop or "").strip()
+    if fb and fb.lower() not in NON_CROP_LABELS:
+        return fb.title()
+    return "Crop"
+
 
 def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
     """Extract the first complete JSON object from text using bracket balancing."""
@@ -113,16 +139,10 @@ def _normalize_vision_output(
     parsed["ai_reasoning"] = reasoning[:300] if reasoning else ""
     parsed["vision_model"] = model_used
 
-    raw_crop = str(parsed.get("crop_type") or "").strip()
-    hint_clean = str(crop_hint or "").strip()
-    if raw_crop.lower() in {"unknown", "auto", "crop", "none", "n/a", ""}:
-        detected_crop = (
-            hint_clean.title()
-            if hint_clean and hint_clean.lower() not in {"unknown", "auto", ""}
-            else "Crop"
-        )
-    else:
-        detected_crop = raw_crop.title()
+    detected_crop = normalize_crop_name(
+        str(parsed.get("crop_type") or ""),
+        fallback_crop=str(crop_hint or ""),
+    )
     parsed["crop_type"] = detected_crop
 
     raw_disease = str(parsed.get("predicted_disease") or "").strip()

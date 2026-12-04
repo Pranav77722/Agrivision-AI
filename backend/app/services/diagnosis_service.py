@@ -94,7 +94,7 @@ class DiagnosisService:
         # 3.5 NVIDIA NIM Multimodal Vision AI Enhancement
         nvidia_res = None
         try:
-            from app.services.nvidia_vision_service import NvidiaVisionService
+            from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
             nvidia_res = await NvidiaVisionService.analyze_leaf(
                 image_bytes=image_bytes,
                 crop_hint=crop_type or "Unknown",
@@ -104,11 +104,10 @@ class DiagnosisService:
             if nvidia_res and nvidia_res.get("predicted_disease"):
                 logger.info(f"Applying NVIDIA NIM Vision diagnosis: {nvidia_res['predicted_disease']}")
                 predicted_disease = nvidia_res["predicted_disease"]
-                nvidia_crop = str(nvidia_res.get("crop_type") or "").strip()
-                if nvidia_crop and nvidia_crop.lower() not in {"unknown", "crop", "none", ""}:
-                    detected_crop = nvidia_crop.title()
-                elif not detected_crop or detected_crop.lower() in {"unknown", "auto"}:
-                    detected_crop = "Crop"
+                detected_crop = normalize_crop_name(
+                    str(nvidia_res.get("crop_type") or ""),
+                    fallback_crop=detected_crop,
+                )
 
                 conf_val = float(nvidia_res.get("confidence", 0.90))
                 disease_res["confidence"] = conf_val
