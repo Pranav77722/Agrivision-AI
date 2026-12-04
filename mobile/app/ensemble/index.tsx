@@ -96,7 +96,7 @@ export default function EnsembleScreen() {
               <ProgressBar
                 color={theme.colors.secondary}
                 height={8}
-                progress={model.confidence}
+                progress={model.confidence <= 1 ? model.confidence * 100 : model.confidence}
               />
             </Card>
           );

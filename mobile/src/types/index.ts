@@ -20,6 +20,7 @@ export interface AuthState {
 }
 
 export type CropType =
+  | 'auto'
   | 'tomato'
   | 'potato'
   | 'maize'
@@ -28,7 +29,9 @@ export type CropType =
   | 'wheat'
   | 'pepper'
   | 'apple'
-  | 'grape';
+  | 'grape'
+  | 'soybean'
+  | 'sugarcane';
 
 export type SeverityClass = 'healthy' | 'mild' | 'moderate' | 'severe' | 'critical';
 
@@ -73,9 +76,10 @@ export interface ExplainabilityResult {
 
 export interface DiagnosisRecord {
   id: string;
-  crop: CropType;
+  crop: CropType | string;
   imageUri: string;
   diseaseName: string;
+  pathogen?: string;
   isHealthy: boolean;
   confidence: number;
   severity: SeverityResult;
@@ -158,7 +162,7 @@ export interface FarmReport {
   id: string;
   diagnosisId: string;
   farmerName: string;
-  crop: CropType;
+  crop: CropType | string;
   disease: string;
   confidence: number;
   severity: SeverityClass;

@@ -11,6 +11,7 @@ import { useTheme } from '../../src/hooks/useTheme';
 import { CropType } from '../../src/types';
 
 const CROPS: CropType[] = [
+  'auto',
   'tomato',
   'potato',
   'maize',
@@ -143,7 +144,9 @@ export default function PreviewScreen() {
                       { color: active ? '#FFFFFF' : theme.colors.textPrimary },
                     ]}
                   >
-                    {t(`diagnosis:crops.${crop}` as any, { defaultValue: crop })}
+                    {t(`diagnosis:crops.${crop}` as any, {
+                      defaultValue: crop === 'auto' ? 'Auto Detect (AI)' : crop,
+                    })}
                   </Text>
                 </TouchableOpacity>
               );

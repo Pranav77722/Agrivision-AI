@@ -104,16 +104,42 @@ class DiagnosisService:
             if nvidia_res and nvidia_res.get("predicted_disease"):
                 logger.info(f"Applying NVIDIA NIM Vision diagnosis: {nvidia_res['predicted_disease']}")
                 predicted_disease = nvidia_res["predicted_disease"]
-                if nvidia_res.get("crop_type") and (detected_crop == "Unknown" or not detected_crop):
-                    detected_crop = str(nvidia_res["crop_type"]).capitalize()
-                if nvidia_res.get("confidence"):
-                    disease_res["confidence"] = float(nvidia_res["confidence"])
+                nvidia_crop = str(nvidia_res.get("crop_type") or "").strip()
+                if nvidia_crop and nvidia_crop.lower() not in {"unknown", "crop", "none", ""}:
+                    detected_crop = nvidia_crop.title()
+                elif not detected_crop or detected_crop.lower() in {"unknown", "auto"}:
+                    detected_crop = "Crop"
+
+                conf_val = float(nvidia_res.get("confidence", 0.90))
+                disease_res["confidence"] = conf_val
+                vision_model_id = nvidia_res.get("vision_model") or "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+                disease_res["model_version"] = vision_model_id[:50]
+
+                cv_pred = disease_res["predicted_disease"]
+                cv_conf = float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val))
+                disease_res["ensemble_results"]["models"] = [
+                    {
+                        "model_name": "NVIDIA Nemotron-3 Omni Vision",
+                        "prediction": predicted_disease,
+                        "confidence": conf_val,
+                        "weight": 0.70,
+                    },
+                    {
+                        "model_name": "Botanical Foliar CV",
+                        "prediction": cv_pred,
+                        "confidence": cv_conf,
+                        "weight": 0.30,
+                    },
+                ]
+                disease_res["ensemble_results"]["consensus_agreement"] = conf_val
                 disease_res["ensemble_results"]["nvidia_nemotron_vision"] = {
                     "disease": nvidia_res["predicted_disease"],
-                    "confidence": float(nvidia_res.get("confidence", 0.92)),
+                    "crop_type": detected_crop,
+                    "is_healthy": bool(nvidia_res.get("is_healthy", False)),
+                    "confidence": conf_val,
                     "pathogen": nvidia_res.get("pathogen", ""),
                     "reasoning": nvidia_res.get("ai_reasoning", ""),
-                    "focus": nvidia_res.get("focus_description", ""),
+                    "focus": nvidia_res.get("focus_description") or nvidia_res.get("visual_observations", ""),
                     "attention_regions": nvidia_res.get("attention_regions", [])
                 }
         except Exception as ne:

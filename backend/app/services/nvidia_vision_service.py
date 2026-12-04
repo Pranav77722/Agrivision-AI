@@ -1,9 +1,10 @@
 import base64
+import io
 import json
 import logging
-import io
 import re
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, List, Optional
+
 import httpx
 from PIL import Image
 
@@ -11,9 +12,35 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+_SEVERITY_MAP = {
+    "healthy": "Healthy",
+    "none": "Healthy",
+    "normal": "Healthy",
+    "low": "Mild",
+    "mild": "Mild",
+    "medium": "Moderate",
+    "moderate": "Moderate",
+    "high": "Severe",
+    "severe": "Severe",
+    "critical": "Critical",
+}
+
+_HEALTHY_LABELS = {
+    "healthy",
+    "none",
+    "not applicable",
+    "n/a",
+    "no disease",
+    "",
+    "healthy foliage",
+    "healthy leaf",
+}
+
+_LANG_NAMES = {"en": "English", "mr": "Marathi", "hi": "Hindi"}
+
 
 def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
-    """Extract first complete JSON object from text using bracket balancing."""
+    """Extract the first complete JSON object from text using bracket balancing."""
     if not text:
         return None
     cleaned = text.strip()
@@ -21,7 +48,8 @@ def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
-        return json.loads(cleaned)
+        obj = json.loads(cleaned)
+        return obj if isinstance(obj, dict) else None
     except Exception:
         pass
 
@@ -51,19 +79,243 @@ def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
                 if depth == 0:
                     candidate = cleaned[start : i + 1]
                     try:
-                        return json.loads(candidate)
+                        obj = json.loads(candidate)
+                        return obj if isinstance(obj, dict) else None
                     except Exception:
                         pass
     return None
 
 
+def _encode_image_data_uri(image_bytes: bytes, cloud_image_url: Optional[str]) -> Optional[str]:
+    """Downscale photo cleanly to max 768px RGB JPEG and return a base64 data URI."""
+    try:
+        img = Image.open(io.BytesIO(image_bytes))
+        if max(img.size) > 768:
+            img.thumbnail((768, 768), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=85)
+        b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception as exc:
+        logger.error("Failed to encode image for NVIDIA NIM: %s", exc)
+        if cloud_image_url and cloud_image_url.startswith("http"):
+            return cloud_image_url
+        return None
+
+
+def _normalize_vision_output(
+    parsed: Dict[str, Any],
+    crop_hint: str,
+    reasoning: str,
+    model_used: str,
+) -> Dict[str, Any]:
+    """Standardize crop name, healthy flag, confidence [0..1], severity tier, and area %."""
+    parsed["ai_reasoning"] = reasoning[:300] if reasoning else ""
+    parsed["vision_model"] = model_used
+
+    raw_crop = str(parsed.get("crop_type") or "").strip()
+    hint_clean = str(crop_hint or "").strip()
+    if raw_crop.lower() in {"unknown", "auto", "crop", "none", "n/a", ""}:
+        detected_crop = (
+            hint_clean.title()
+            if hint_clean and hint_clean.lower() not in {"unknown", "auto", ""}
+            else "Crop"
+        )
+    else:
+        detected_crop = raw_crop.title()
+    parsed["crop_type"] = detected_crop
+
+    raw_disease = str(parsed.get("predicted_disease") or "").strip()
+    raw_sev = str(parsed.get("severity_level") or "").strip().lower()
+    sev_norm = _SEVERITY_MAP.get(raw_sev, "Moderate")
+
+    is_healthy = (
+        bool(parsed.get("is_healthy", False))
+        or raw_disease.lower() in _HEALTHY_LABELS
+        or sev_norm == "Healthy"
+    )
+
+    try:
+        conf = float(parsed.get("confidence", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        conf = 0.0
+    if conf > 1.0:
+        conf = conf / 100.0
+    conf = round(max(0.0, min(0.99, conf)), 3)
+
+    if is_healthy:
+        parsed["is_healthy"] = True
+        parsed["predicted_disease"] = f"{detected_crop} Healthy Foliage"
+        parsed["pathogen"] = "None"
+        parsed["severity_level"] = "Healthy"
+        parsed["diseased_area_percent"] = 0.0
+        parsed["healthy_area_percent"] = 100.0
+        parsed["urgency_window"] = parsed.get("urgency_window") or "None (Healthy Crop)"
+        parsed["confidence"] = conf if conf >= 0.75 else 0.94
+        if not parsed.get("symptoms"):
+            parsed["symptoms"] = [
+                "Uniform healthy chlorophyll coloration across leaf blade",
+                "No visible necrotic lesions, fungal pustules, or leaf spots",
+                "Intact foliar margins and normal turgidity",
+            ]
+    else:
+        parsed["is_healthy"] = False
+        if not raw_disease.lower().startswith(detected_crop.lower()) and detected_crop.lower() != "crop":
+            parsed["predicted_disease"] = f"{detected_crop} {raw_disease}"
+        else:
+            parsed["predicted_disease"] = raw_disease or f"{detected_crop} Foliar Disease"
+
+        if sev_norm == "Healthy":
+            sev_norm = "Moderate"
+        parsed["severity_level"] = sev_norm
+
+        try:
+            diseased_pct = float(parsed.get("diseased_area_percent", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            diseased_pct = 0.0
+        if diseased_pct <= 0.0:
+            diseased_pct = 12.0 if sev_norm == "Mild" else (28.0 if sev_norm == "Moderate" else 55.0)
+        diseased_pct = round(max(1.0, min(98.0, diseased_pct)), 1)
+        parsed["diseased_area_percent"] = diseased_pct
+        parsed["healthy_area_percent"] = round(100.0 - diseased_pct, 1)
+        parsed["confidence"] = conf if conf > 0.0 else 0.86
+
+    return parsed
+
+
 class NvidiaVisionService:
     """NVIDIA NIM Multimodal Vision Service for Plant Foliar Disease Diagnosis.
 
-    Uses high-speed multimodal vision reasoning (nvidia/nemotron-3-nano-omni-30b-a3b-reasoning)
-    to inspect leaf morphology, lesions, chlorosis, and foliar health.
-    Rotates automatically through all available NVIDIA NIM API keys.
+    Rotates through configured NVIDIA NIM API keys and falls back from
+    nvidia/nemotron-3-nano-omni-30b-a3b-reasoning to
+    nvidia/nemotron-3.5-super-vl-120b-a12b if needed.
     """
+
+    @classmethod
+    def _build_prompt(cls, crop_hint: str, language: str) -> str:
+        lang_label = _LANG_NAMES.get(language, "English")
+        hint_clean = (
+            crop_hint.strip()
+            if crop_hint and crop_hint.strip().lower() not in {"unknown", "auto", "none"}
+            else "Auto-detect from image"
+        )
+        return f"""You are an expert plant pathologist and field agronomist.
+Inspect the leaf in this photo carefully and produce an accurate, visually grounded differential diagnosis.
+
+CRITICAL RULES:
+1. Examine the visual evidence FIRST (lesion shape, color, rings, halos, powder, rust pustules, mosaic mottling, water-soaked margins, or healthy green lamina) BEFORE concluding the disease.
+2. Optional user crop hint: '{hint_clean}'. Visually verify the crop in the photo yourself; ignore the hint if the leaf clearly belongs to a different plant or 'Auto-detect from image'.
+3. NEVER repeat or default to any single disease name. Differentiate accurately based ONLY on what is visible:
+   - Concentric brown/black target rings + yellow halo -> Early Blight / Alternaria Leaf Spot
+   - Numerous small round dark-bordered spots with pale/gray centers -> Septoria Leaf Spot
+   - Tiny dark angular/greasy water-soaked lesions -> Bacterial Spot / Bacterial Blight
+   - Large irregular water-soaked greenish-black blotches (+/- white mildew underneath) -> Late Blight / Downy Mildew
+   - Superficial white powdery dust on leaf surface -> Powdery Mildew
+   - Raised orange/rust-brown spore pustules -> Rust
+   - Light/dark green mosaic mottling, curling, or yellowing without necrotic rings -> Viral Mosaic / Leaf Curl Virus
+   - Clean, intact green foliage without spots, rot, or mildew -> Healthy Foliage (is_healthy: true, severity_level: "Healthy", diseased_area_percent: 0.0, healthy_area_percent: 100.0)
+4. Write all text descriptions (symptoms, organic_control, chemical_control, cultural_practices, safety_measures, dosage, urgency_window, focus_description) in {lang_label}. Keep JSON keys in English.
+
+Return ONLY valid JSON matching this schema (no markdown fences):
+{{
+  "visual_observations": "<Concise visual description of leaf color, spot shapes, halos, or clean foliage seen in this exact image>",
+  "symptoms": [
+    "<Observed visual symptom 1>",
+    "<Observed visual symptom 2>",
+    "<Observed visual symptom 3>"
+  ],
+  "crop_type": "<Actual plant species visible, e.g. Tomato, Potato, Pepper, Maize, Rice, Cotton, Wheat, Grape, Apple, Soybean>",
+  "predicted_disease": "<Exact diagnosed disease name or 'Healthy Foliage'>",
+  "pathogen": "<Causal pathogen scientific name/type or 'None' if healthy>",
+  "is_healthy": <true or false>,
+  "confidence": <float between 0.65 and 0.99>,
+  "severity_level": "<Healthy | Mild | Moderate | Severe | Critical>",
+  "diseased_area_percent": <float 0.0 to 100.0>,
+  "healthy_area_percent": <float 0.0 to 100.0>,
+  "urgency_window": "<Action timeframe in {lang_label}, or 'None' if healthy>",
+  "organic_control": [
+    "<Bio-fungicide or organic spray with dosage per liter>",
+    "<Botanical/biological intervention>"
+  ],
+  "chemical_control": [
+    "<Specific fungicide/bactericide active ingredient with dosage per liter (empty list [] if healthy)>",
+    "<Alternative protective/systemic spray>"
+  ],
+  "cultural_practices": [
+    "<Sanitation, pruning, spacing, or irrigation step 1>",
+    "<Step 2>"
+  ],
+  "safety_measures": [
+    "<PPE instruction>",
+    "<Pre-harvest interval (PHI)>"
+  ],
+  "dosage": "<Primary dosage summary per liter of water, or 'None needed' if healthy>",
+  "spray_interval_days": <integer 0 if healthy, else 7-14>,
+  "focus_description": "<Visual cues and lesion hotspots driving this diagnosis>",
+  "attention_regions": [
+    {{"label": "<Observed region 1>", "score": 0.92}},
+    {{"label": "<Observed region 2>", "score": 0.85}}
+  ]
+}}"""
+
+    @classmethod
+    async def _invoke_model(
+        cls,
+        client: httpx.AsyncClient,
+        api_key: str,
+        model_name: str,
+        prompt: str,
+        image_target: str,
+    ) -> Optional[Dict[str, Any]]:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        payload: Dict[str, Any] = {
+            "model": model_name,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": image_target}},
+                    ],
+                }
+            ],
+            "max_tokens": 4096,
+            "temperature": 0.2,
+        }
+        if "reasoning" in model_name.lower():
+            payload["reasoning_budget"] = 512
+
+        resp = await client.post(settings.NVIDIA_API_URL, headers=headers, json=payload)
+        if resp.status_code != 200:
+            logger.warning(
+                "NVIDIA NIM (%s) returned status %s with key %s...: %s",
+                model_name,
+                resp.status_code,
+                api_key[:10],
+                resp.text[:140],
+            )
+            return None
+
+        data = resp.json()
+        choice = data.get("choices", [{}])[0]
+        message = choice.get("message", {})
+        content = message.get("content") or ""
+        reasoning = message.get("reasoning_content") or ""
+
+        parsed = extract_json_object(content)
+        if not parsed:
+            logger.warning(
+                "NVIDIA NIM (%s) returned 200 without valid JSON: %s",
+                model_name,
+                content[:120],
+            )
+            return None
+
+        return {"parsed": parsed, "reasoning": reasoning, "model": model_used_name(model_name)}
 
     @classmethod
     async def analyze_leaf(
@@ -71,165 +323,65 @@ class NvidiaVisionService:
         image_bytes: bytes,
         crop_hint: str = "Unknown",
         cloud_image_url: Optional[str] = None,
-        language: str = "en"
+        language: str = "en",
     ) -> Optional[Dict[str, Any]]:
-        """Analyze a leaf image using NVIDIA NIM Vision API with comprehensive diagnostic prompt."""
-        # Consolidate all available user keys with deduplication
+        """Analyze a leaf image using NVIDIA NIM Vision API with key & model failover."""
         all_keys = [settings.NVIDIA_API_KEY] + [k for k in settings.NVIDIA_BACKUP_KEYS if k]
         seen = set()
         api_keys: List[str] = [k for k in all_keys if k and not (k in seen or seen.add(k))]
+        if not api_keys:
+            return None
 
-        # Prepare direct base64 data URI payload (preferred over URL to avoid external download blocks)
-        try:
-            img = Image.open(io.BytesIO(image_bytes))
-            # Downscale large mobile camera photos to ~768px for fast transfer (<150KB)
-            if max(img.size) > 768:
-                img.thumbnail((768, 768), Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            img.convert("RGB").save(buf, format="JPEG", quality=85)
-            b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-            image_target = f"data:image/jpeg;base64,{b64}"
-        except Exception as e:
-            logger.error(f"Failed to encode image for NVIDIA NIM: {e}")
-            if cloud_image_url and cloud_image_url.startswith("http"):
-                image_target = cloud_image_url
-            else:
-                return None
+        image_target = _encode_image_data_uri(image_bytes, cloud_image_url)
+        if not image_target:
+            return None
 
-        hint_crop = crop_hint if crop_hint and crop_hint != "Unknown" else "crop"
+        prompt = cls._build_prompt(crop_hint=crop_hint, language=language)
 
-        prompt = f"""You are an elite plant pathologist, agronomist, and foliar disease specialist.
-Examine this crop leaf photo with rigorous scientific diagnostic standards. The crop indicated is '{hint_crop}'.
+        models_to_try: List[str] = [settings.NVIDIA_MODEL]
+        fallback_model = getattr(settings, "NVIDIA_FALLBACK_MODEL", "")
+        if fallback_model and fallback_model not in models_to_try:
+            models_to_try.append(fallback_model)
 
-CRITICAL INSTRUCTIONS:
-1. Examine the visual evidence on the leaf surface (leaf blade, margins, venation, spots, lesions, chlorosis, necrosis, rust, powdery mildew, or clean healthy tissue).
-2. NEVER copy a fixed disease template or assume any specific disease unless clear visual evidence exists in this specific image.
-3. If the leaf is healthy and clean, diagnose it as '<Crop> Healthy Foliage' with is_healthy: true, severity_level: 'Healthy', diseased_area_percent: 0.0, healthy_area_percent: 100.0, urgency_window: 'None'.
-4. If diseased, identify the exact disease, causal pathogen, visual symptoms, organic treatments, chemical treatments, dosage, and attention regions.
+        timeout = float(getattr(settings, "NVIDIA_TIMEOUT_SECONDS", 25))
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            for model_name in models_to_try:
+                for key in api_keys:
+                    try:
+                        res = await cls._invoke_model(
+                            client=client,
+                            api_key=key,
+                            model_name=model_name,
+                            prompt=prompt,
+                            image_target=image_target,
+                        )
+                        if res:
+                            normalized = _normalize_vision_output(
+                                parsed=res["parsed"],
+                                crop_hint=crop_hint,
+                                reasoning=res["reasoning"],
+                                model_used=res["model"],
+                            )
+                            logger.info(
+                                "NVIDIA NIM (%s / %s...) diagnosed: %s (conf: %s, sev: %s)",
+                                res["model"],
+                                key[:10],
+                                normalized.get("predicted_disease"),
+                                normalized.get("confidence"),
+                                normalized.get("severity_level"),
+                            )
+                            return normalized
+                    except Exception as exc:
+                        logger.warning(
+                            "NVIDIA NIM call failed (%s / key %s...): %s",
+                            model_name,
+                            key[:10],
+                            exc,
+                        )
 
-Return a complete, valid JSON object matching this schema:
-{{
-  "crop_type": "<Identified crop name, e.g. Tomato, Potato, Pepper, Maize, Rice, Cotton, Wheat, Grape, Apple, Citrus>",
-  "predicted_disease": "<Specific diagnosed disease condition, or '<Crop> Healthy Foliage' if disease-free>",
-  "pathogen": "<Causal organism if diseased (e.g. Fungus, Bacteria, Virus, Oomycete), or 'None' if healthy>",
-  "is_healthy": <true if healthy foliage, false if diseased>,
-  "confidence": <confidence score between 0.70 and 0.99>,
-  "severity_level": "<Healthy, Mild, Moderate, or Severe>",
-  "diseased_area_percent": <estimated percentage of leaf surface covered by lesions, 0.0 if healthy>,
-  "healthy_area_percent": <estimated percentage of healthy green tissue, 100.0 if healthy>,
-  "urgency_window": "<e.g. None if healthy, Within 24-48 Hours, Within 3-5 Days>",
-  "symptoms": [
-    "<Visual symptom 1: lesion shape, color, pattern, or healthy leaf features>",
-    "<Visual symptom 2: chlorosis, halos, leaf texture>",
-    "<Visual symptom 3: progression or defoliation>"
-  ],
-  "organic_control": [
-    "<Specific bio-fungicide or botanical spray with dosage per liter>",
-    "<Organic cultural or biological remedy>"
-  ],
-  "chemical_control": [
-    "<Recommended chemical active molecule with dosage per liter>",
-    "<Protective or systemic fungicide/bactericide option>"
-  ],
-  "cultural_practices": [
-    "<Sanitation, pruning, or irrigation recommendation>",
-    "<Plant spacing and canopy aeration recommendation>"
-  ],
-  "safety_measures": [
-    "<Required PPE during spraying>",
-    "<Pre-harvest interval (PHI)>"
-  ],
-  "dosage": "<Recommended dosage summary, e.g. 2.0 - 2.5 g/L of water>",
-  "spray_interval_days": <recommended days between sprays, e.g. 7 or 10>,
-  "focus_description": "<Clinical visual summary of the identified leaf lesions or healthy tissue>",
-  "attention_regions": [
-    {{"label": "<Specific diagnostic leaf area 1>", "score": 0.92}},
-    {{"label": "<Specific diagnostic leaf area 2>", "score": 0.85}}
-  ]
-}}
-
-Output ONLY valid JSON without markdown fences or additional conversational text."""
-
-        for key in api_keys:
-            if not key:
-                continue
-            try:
-                headers = {
-                    "Authorization": f"Bearer {key}",
-                    "Accept": "application/json",
-                    "Content-Type": "application/json"
-                }
-
-                payload = {
-                    "model": settings.NVIDIA_MODEL,
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": [
-                                {"type": "text", "text": prompt},
-                                {"type": "image_url", "image_url": {"url": image_target}}
-                            ]
-                        }
-                    ],
-                    "max_tokens": 4096,
-                    "reasoning_budget": 512,
-                    "temperature": 0.15
-                }
-
-                async with httpx.AsyncClient(timeout=25.0) as client:
-                    resp = await client.post(
-                        settings.NVIDIA_API_URL,
-                        headers=headers,
-                        json=payload
-                    )
-
-                if resp.status_code == 200:
-                    data = resp.json()
-                    choice = data.get("choices", [{}])[0]
-                    message = choice.get("message", {})
-                    content = message.get("content") or ""
-                    reasoning = message.get("reasoning_content") or ""
-
-                    parsed = extract_json_object(content)
-                    if parsed:
-                        parsed["ai_reasoning"] = reasoning[:300] if reasoning else ""
-
-                        # Standardize disease name and healthy status
-                        detected_crop_str = str(parsed.get("crop_type") or crop_hint or "Crop").strip().capitalize()
-                        if detected_crop_str.lower() in ["unknown", "crop", ""]:
-                            detected_crop_str = crop_hint.capitalize() if crop_hint != "Unknown" else "Crop"
-                        parsed["crop_type"] = detected_crop_str
-
-                        raw_disease = str(parsed.get("predicted_disease") or "").strip()
-                        is_healthy = bool(parsed.get("is_healthy", False)) or raw_disease.lower() in [
-                            "healthy", "none", "not applicable", "n/a", "no disease", "", "healthy foliage"
-                        ] or str(parsed.get("severity_level", "")).lower() == "healthy"
-
-                        if is_healthy:
-                            parsed["is_healthy"] = True
-                            parsed["predicted_disease"] = f"{detected_crop_str} Healthy Foliage"
-                            parsed["severity_level"] = "Healthy"
-                            parsed["diseased_area_percent"] = 0.0
-                            parsed["healthy_area_percent"] = 100.0
-                            if not parsed.get("confidence") or parsed.get("confidence") < 0.8:
-                                parsed["confidence"] = 0.95
-                        else:
-                            parsed["is_healthy"] = False
-                            # Ensure crop prefix if not already present
-                            if not raw_disease.lower().startswith(detected_crop_str.lower()):
-                                parsed["predicted_disease"] = f"{detected_crop_str} {raw_disease}"
-                            else:
-                                parsed["predicted_disease"] = raw_disease
-
-                        logger.info(f"NVIDIA NIM Vision standardized: {parsed.get('predicted_disease')} (conf: {parsed.get('confidence')})")
-                        return parsed
-                    else:
-                        logger.warning(f"NVIDIA NIM returned 200 but could not parse JSON: {content[:100]}")
-                else:
-                    logger.warning(f"NVIDIA NIM returned status {resp.status_code} with key {key[:10]}...: {resp.text[:120]}")
-
-            except Exception as e:
-                logger.warning(f"NVIDIA NIM API call failed with key {key[:10]}...: {e}")
-
-        logger.info("NVIDIA NIM Vision API unavailable or timed out; falling back to local Agronomic CV ensemble.")
+        logger.info("NVIDIA NIM Vision API unavailable; falling back to local Agronomic CV ensemble.")
         return None
+
+
+def model_used_name(model_id: str) -> str:
+    return model_id

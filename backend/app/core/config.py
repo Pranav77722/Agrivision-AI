@@ -99,12 +99,14 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
 
     # NVIDIA NIM Vision AI
-    NVIDIA_API_KEY: str = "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"
+    NVIDIA_API_KEY: str = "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"
     NVIDIA_BACKUP_KEYS: List[str] = [
+        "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",
         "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",
         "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"
     ]
     NVIDIA_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+    NVIDIA_FALLBACK_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     NVIDIA_API_URL: str = "https://integrate.api.nvidia.com/v1/chat/completions"
     NVIDIA_TIMEOUT_SECONDS: int = 25
 

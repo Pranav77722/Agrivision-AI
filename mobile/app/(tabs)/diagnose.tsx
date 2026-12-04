@@ -14,6 +14,7 @@ import { CropType } from '../../src/types';
 import { pickImageFromGallery } from '../../src/utils/imageUtils';
 
 const CROP_SPECIES: { id: CropType; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'auto', icon: 'sparkles-outline' },
   { id: 'tomato', icon: 'nutrition-outline' },
   { id: 'potato', icon: 'globe-outline' },
   { id: 'maize', icon: 'sunny-outline' },
@@ -126,7 +127,9 @@ export default function DiagnoseTabScreen() {
                       { color: isSelected ? '#FFFFFF' : theme.colors.textPrimary },
                     ]}
                   >
-                    {t(`diagnosis:crops.${crop.id}` as any, { defaultValue: crop.id })}
+                    {t(`diagnosis:crops.${crop.id}` as any, {
+                      defaultValue: crop.id === 'auto' ? 'Auto Detect (AI)' : crop.id,
+                    })}
                   </Text>
                 </TouchableOpacity>
               );

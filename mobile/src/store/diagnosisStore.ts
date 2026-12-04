@@ -146,7 +146,7 @@ export const INITIAL_DEMO_DIAGNOSES: DiagnosisRecord[] = [
 export const useDiagnosisStore = create<DiagnosisState>((set, get) => ({
   currentDiagnosis: INITIAL_DEMO_DIAGNOSES[0],
   history: INITIAL_DEMO_DIAGNOSES,
-  selectedCrop: 'tomato',
+  selectedCrop: 'auto',
   capturedImageUri: null,
   isLoading: false,
   error: null,

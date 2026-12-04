@@ -57,7 +57,7 @@ export default function DiagnosisResultsScreen() {
 
           {/* Ensemble Voting Comparison */}
           <Card
-            subtitle="ResNet-50, EfficientNet-B4 & ViT consensus"
+            subtitle={currentDiagnosis.ensemble.models.map((m) => m.modelName).join(' • ')}
             title="Ensemble Model Consensus"
             style={styles.actionCard}
             onPress={() => router.push('/ensemble' as any)}

@@ -14,6 +14,7 @@
   "cropType": "फसल का प्रकार",
   "selectCrop": "फसल चुनें",
   "crops": {
+    "auto": "ऑटो पहचान (AI)",
     "tomato": "टमाटर",
     "potato": "आलू",
     "maize": "मक्का",

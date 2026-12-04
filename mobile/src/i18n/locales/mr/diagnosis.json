@@ -14,6 +14,7 @@
   "cropType": "पिकाचा प्रकार",
   "selectCrop": "पीक निवडा",
   "crops": {
+    "auto": "स्वयंचलित ओळख (AI)",
     "tomato": "टोमॅटो",
     "potato": "बटाटा",
     "maize": "मका",

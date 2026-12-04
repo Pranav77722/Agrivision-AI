@@ -14,6 +14,7 @@
   "cropType": "Crop Type",
   "selectCrop": "Select Crop Species",
   "crops": {
+    "auto": "Auto Detect (AI)",
     "tomato": "Tomato",
     "potato": "Potato",
     "maize": "Corn / Maize",
