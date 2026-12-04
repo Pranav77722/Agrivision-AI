@@ -72,27 +72,31 @@ export const diagnosisService = {
       formData.append('language', language);
 
       let response: any;
-      try {
-        response = await apiClient.post<any>('/diagnosis/predict', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-          timeout: 45000,
-        });
-      } catch (firstErr: any) {
-        // If 502/503 during cloud container reboot, retry once after 2 seconds
-        if (firstErr?.response?.status === 502 || firstErr?.response?.status === 503) {
-          console.log('Server warming up (502/503). Retrying diagnosis request in 2s...');
-          await new Promise((r) => setTimeout(r, 2000));
+      const maxAttempts = 4;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
           response = await apiClient.post<any>('/diagnosis/predict', formData, {
             headers: {
               'Content-Type': 'multipart/form-data',
             },
             timeout: 45000,
           });
-        } else {
-          throw firstErr;
+          const isWarmupHtml =
+            typeof response?.data === 'string' &&
+            response.data.toLowerCase().includes('<html');
+          if (!isWarmupHtml || attempt === maxAttempts) {
+            break;
+          }
+          console.log(`Server waking up (attempt ${attempt}/${maxAttempts}). Retrying in 3s...`);
+        } catch (reqErr: any) {
+          const status = reqErr?.response?.status;
+          if ((status === 502 || status === 503) && attempt < maxAttempts) {
+            console.log(`Server warming up (${status}, attempt ${attempt}/${maxAttempts}). Retrying in 3s...`);
+          } else {
+            throw reqErr;
+          }
         }
+        await new Promise((r) => setTimeout(r, 3000));
       }
 
       if (
