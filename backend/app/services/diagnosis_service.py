@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 import uuid
@@ -74,78 +75,93 @@ class DiagnosisService:
                 reasons=validation["reasons"],
             )
 
-        # 2. Upload original image (or use provided Cloudinary URL)
-        if cloud_image_url and cloud_image_url.startswith("http"):
-            uploaded_image_url = cloud_image_url
-            logger.info(f"Using pre-uploaded Cloudinary image URL: {uploaded_image_url}")
-        else:
-            uploaded_image_url = await self.storage.upload_file(
-                file_bytes=image_bytes,
-                filename=filename,
-                content_type="image/jpeg",
-                folder="crop-scans"
-            )
-
-        # 3. Disease Classification & Ensemble (Local Agronomic CV)
+        # 2. Prepare lightweight CPU analyses before concurrent network I/O
         disease_res = self.classifier.predict(image, crop_hint=crop_type or "Unknown")
         predicted_disease = disease_res["predicted_disease"]
         detected_crop = disease_res["crop_type"] if crop_type == "Unknown" else crop_type
-
-        # 3.5 NVIDIA NIM Multimodal Vision AI Enhancement
-        nvidia_res = None
-        try:
-            from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
-            nvidia_res = await NvidiaVisionService.analyze_leaf(
-                image_bytes=image_bytes,
-                crop_hint=crop_type or "Unknown",
-                cloud_image_url=uploaded_image_url,
-                language=language
-            )
-            if nvidia_res and nvidia_res.get("predicted_disease"):
-                logger.info(f"Applying NVIDIA NIM Vision diagnosis: {nvidia_res['predicted_disease']}")
-                predicted_disease = nvidia_res["predicted_disease"]
-                detected_crop = normalize_crop_name(
-                    str(nvidia_res.get("crop_type") or ""),
-                    fallback_crop=detected_crop,
-                )
-
-                conf_val = float(nvidia_res.get("confidence", 0.90))
-                disease_res["confidence"] = conf_val
-                vision_model_id = nvidia_res.get("vision_model") or "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
-                disease_res["model_version"] = vision_model_id[:50]
-
-                cv_pred = disease_res["predicted_disease"]
-                cv_conf = float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val))
-                disease_res["ensemble_results"]["models"] = [
-                    {
-                        "model_name": "NVIDIA Nemotron-3 Omni Vision",
-                        "prediction": predicted_disease,
-                        "confidence": conf_val,
-                        "weight": 0.70,
-                    },
-                    {
-                        "model_name": "Botanical Foliar CV",
-                        "prediction": cv_pred,
-                        "confidence": cv_conf,
-                        "weight": 0.30,
-                    },
-                ]
-                disease_res["ensemble_results"]["consensus_agreement"] = conf_val
-                disease_res["ensemble_results"]["nvidia_nemotron_vision"] = {
-                    "disease": nvidia_res["predicted_disease"],
-                    "crop_type": detected_crop,
-                    "is_healthy": bool(nvidia_res.get("is_healthy", False)),
-                    "confidence": conf_val,
-                    "pathogen": nvidia_res.get("pathogen", ""),
-                    "reasoning": nvidia_res.get("ai_reasoning", ""),
-                    "focus": nvidia_res.get("focus_description") or nvidia_res.get("visual_observations", ""),
-                    "attention_regions": nvidia_res.get("attention_regions", [])
-                }
-        except Exception as ne:
-            logger.warning(f"NVIDIA Vision enhancement skipped: {ne}")
-
-        # 4. Severity Analysis
         severity_res = self.severity_analyzer.analyze(image)
+        pest_res = self.pest_detector.detect(image)
+        explain_res = self.gradcam_generator.generate(image)
+
+        from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
+
+        async def _upload_original() -> str:
+            if cloud_image_url and cloud_image_url.startswith("http"):
+                logger.info(f"Using pre-uploaded Cloudinary image URL: {cloud_image_url}")
+                return cloud_image_url
+            return await self.storage.upload_file(
+                file_bytes=image_bytes,
+                filename=filename,
+                content_type="image/jpeg",
+                folder="crop-scans",
+            )
+
+        async def _run_nvidia_vision() -> Optional[Dict[str, Any]]:
+            try:
+                return await NvidiaVisionService.analyze_leaf(
+                    image_bytes=image_bytes,
+                    crop_hint=crop_type or "Unknown",
+                    cloud_image_url=cloud_image_url,
+                    language=language,
+                )
+            except Exception as ne:
+                logger.warning(f"NVIDIA Vision enhancement skipped: {ne}")
+                return None
+
+        # 3. Run Cloudinary uploads + NVIDIA NIM multimodal inference concurrently
+        uploaded_image_url, gradcam_url, nvidia_res = await asyncio.gather(
+            _upload_original(),
+            self.storage.upload_file(
+                file_bytes=explain_res["heatmap_bytes"],
+                filename=f"gradcam_{uuid.uuid4().hex}.jpg",
+                content_type="image/jpeg",
+                folder="explainability",
+            ),
+            _run_nvidia_vision(),
+        )
+
+        if nvidia_res and nvidia_res.get("predicted_disease"):
+            logger.info(f"Applying NVIDIA NIM Vision diagnosis: {nvidia_res['predicted_disease']}")
+            predicted_disease = nvidia_res["predicted_disease"]
+            detected_crop = normalize_crop_name(
+                str(nvidia_res.get("crop_type") or ""),
+                fallback_crop=detected_crop,
+            )
+
+            conf_val = float(nvidia_res.get("confidence", 0.90))
+            disease_res["confidence"] = conf_val
+            vision_model_id = nvidia_res.get("vision_model") or "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+            disease_res["model_version"] = vision_model_id[:50]
+
+            cv_pred = disease_res["predicted_disease"]
+            cv_conf = float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val))
+            disease_res["ensemble_results"]["models"] = [
+                {
+                    "model_name": "NVIDIA Nemotron-3 Omni Vision",
+                    "prediction": predicted_disease,
+                    "confidence": conf_val,
+                    "weight": 0.70,
+                },
+                {
+                    "model_name": "Botanical Foliar CV",
+                    "prediction": cv_pred,
+                    "confidence": cv_conf,
+                    "weight": 0.30,
+                },
+            ]
+            disease_res["ensemble_results"]["consensus_agreement"] = conf_val
+            disease_res["ensemble_results"]["nvidia_nemotron_vision"] = {
+                "disease": nvidia_res["predicted_disease"],
+                "crop_type": detected_crop,
+                "is_healthy": bool(nvidia_res.get("is_healthy", False)),
+                "confidence": conf_val,
+                "pathogen": nvidia_res.get("pathogen", ""),
+                "reasoning": nvidia_res.get("ai_reasoning", ""),
+                "focus": nvidia_res.get("focus_description") or nvidia_res.get("visual_observations", ""),
+                "attention_regions": nvidia_res.get("attention_regions", []),
+            }
+
+        # 4. Harmonize Severity Analysis with NVIDIA Vision assessment
         if nvidia_res and nvidia_res.get("is_healthy"):
             severity_res["severity_level"] = "Healthy"
             severity_res["severity_percentage"] = 0.0
@@ -154,22 +170,13 @@ class DiagnosisService:
             if nvidia_res.get("severity_level"):
                 severity_res["severity_level"] = str(nvidia_res["severity_level"]).capitalize()
         elif nvidia_res and nvidia_res.get("severity_level") in ["Mild", "Moderate", "Severe"]:
-            # Harmonize with NVIDIA pathology assessment if local CV is uncertain
             if severity_res["severity_level"] == "Healthy":
                 severity_res["severity_level"] = nvidia_res["severity_level"]
-                severity_res["severity_percentage"] = 25.0 if nvidia_res["severity_level"] == "Moderate" else (10.0 if nvidia_res["severity_level"] == "Mild" else 60.0)
-
-        # 5. Pest Detection
-        pest_res = self.pest_detector.detect(image)
-
-        # 6. Grad-CAM Explainability
-        explain_res = self.gradcam_generator.generate(image)
-        gradcam_url = await self.storage.upload_file(
-            file_bytes=explain_res["heatmap_bytes"],
-            filename=f"gradcam_{uuid.uuid4().hex}.jpg",
-            content_type="image/jpeg",
-            folder="explainability"
-        )
+                severity_res["severity_percentage"] = (
+                    25.0
+                    if nvidia_res["severity_level"] == "Moderate"
+                    else (10.0 if nvidia_res["severity_level"] == "Mild" else 60.0)
+                )
 
         # 7. Recommendations
         recommendations = RecommendationService.get_disease_recommendations(
@@ -218,10 +225,11 @@ class DiagnosisService:
             status="completed",
         )
 
-        # 9. Sync full model analysis and Cloudinary image link to Firebase Firestore
+        # 9. Sync full model analysis and Cloudinary image link to Firebase Firestore off the event loop
         try:
             from app.services.firestore_service import FirestoreService
-            FirestoreService.save_diagnosis({
+
+            firestore_payload = {
                 "id": str(diagnosis.id),
                 "user_id": str(diagnosis.user_id) if diagnosis.user_id else "farmer_01",
                 "image_url": uploaded_image_url,
@@ -234,9 +242,13 @@ class DiagnosisService:
                 "recommendations": recommendations,
                 "explainability_url": gradcam_url,
                 "model_version": disease_res["model_version"],
-            })
+            }
+            await asyncio.wait_for(
+                asyncio.to_thread(FirestoreService.save_diagnosis, firestore_payload),
+                timeout=2.5,
+            )
             logger.info(f"Diagnosis {diagnosis.id} synced to Firebase Firestore successfully.")
         except Exception as fe:
-            logger.warning(f"Firestore sync warning: {fe}")
+            logger.warning(f"Firestore sync skipped/timed out cleanly: {fe}")
 
         return diagnosis

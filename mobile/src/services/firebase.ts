@@ -99,14 +99,17 @@ export const firebaseAuthService = {
 };
 
 export const firebaseDbService = {
-  // Save or update Diagnosis in Firestore
+  // Save or update Diagnosis in Firestore with fast timeout so slow networks do not hang UI
   saveDiagnosis: async (diagnosis: DiagnosisRecord): Promise<void> => {
     try {
       const docRef = doc(db, COLLECTIONS.DIAGNOSES, diagnosis.id);
-      await setDoc(docRef, {
-        ...diagnosis,
-        updatedAt: new Date().toISOString(),
-      });
+      await Promise.race([
+        setDoc(docRef, {
+          ...diagnosis,
+          updatedAt: new Date().toISOString(),
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2000)),
+      ]);
     } catch (e) {
       console.warn('Firebase saveDiagnosis fallback (offline/mock):', e);
     }

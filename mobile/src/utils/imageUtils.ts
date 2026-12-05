@@ -17,7 +17,7 @@ export const pickImageFromGallery = async (): Promise<PickedImageResult | null> 
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.85,
+    quality: 0.65,
   });
 
   if (!result.canceled && result.assets && result.assets.length > 0) {
@@ -42,7 +42,7 @@ export const captureImageWithCamera = async (): Promise<PickedImageResult | null
   const result = await ImagePicker.launchCameraAsync({
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.85,
+    quality: 0.65,
   });
 
   if (!result.canceled && result.assets && result.assets.length > 0) {

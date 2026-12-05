@@ -1,4 +1,4 @@
-import apiClient from './api';
+import apiClient, { buildImageFormField, uploadFormDataWithFetch } from './api';
 import { CropType, DiagnosisRecord, IndividualModelPrediction, SeverityClass } from '../types';
 import firebaseDbService from './firebase';
 import { useLanguageStore } from '../store/languageStore';
@@ -22,23 +22,21 @@ export const diagnosisService = {
    */
   validateLeafImage: async (imageUri: string): Promise<{ isPlant: boolean; message: string; detectedObject?: string }> => {
     try {
-      const formData = new FormData();
-      const filename = imageUri.split('/').pop() || 'leaf.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : 'image/jpeg';
-
-      // @ts-ignore
-      formData.append('image', { uri: imageUri, name: filename, type });
-
-      const res = await apiClient.post<any>('/diagnosis/validate-image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 10000,
-      });
+      const data = await uploadFormDataWithFetch<any>(
+        '/diagnosis/validate-image',
+        () => {
+          const formData = new FormData();
+          // @ts-ignore
+          formData.append('image', buildImageFormField(imageUri));
+          return formData;
+        },
+        { timeoutMs: 20000, maxAttempts: 2, preWake: true }
+      );
 
       return {
-        isPlant: res.data?.is_plant ?? true,
-        message: res.data?.message || '',
-        detectedObject: res.data?.detected_object,
+        isPlant: data?.is_plant ?? true,
+        message: data?.message || '',
+        detectedObject: data?.detected_object,
       };
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
@@ -59,58 +57,30 @@ export const diagnosisService = {
 
     let record: DiagnosisRecord;
     try {
-      const formData = new FormData();
-      const rawName = imageUri.split('/').pop() || `leaf_${Date.now()}.jpg`;
-      const filename = rawName.includes('.') ? rawName : `${rawName}.jpg`;
-      const match = /\.(\w+)$/.exec(filename);
-      const ext = match ? match[1].toLowerCase() : 'jpeg';
-      const type = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-
-      // @ts-ignore: FormData in React Native supports uri, name, type
-      formData.append('image', { uri: imageUri, name: filename, type });
-      formData.append('crop_type', crop === 'auto' ? 'Unknown' : crop);
-      formData.append('language', language);
-
-      let response: any;
-      const maxAttempts = 4;
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-          response = await apiClient.post<any>('/diagnosis/predict', formData, {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-            },
-            timeout: 45000,
-          });
-          const isWarmupHtml =
-            typeof response?.data === 'string' &&
-            response.data.toLowerCase().includes('<html');
-          if (!isWarmupHtml || attempt === maxAttempts) {
-            break;
-          }
-          console.log(`Server waking up (attempt ${attempt}/${maxAttempts}). Retrying in 3s...`);
-        } catch (reqErr: any) {
-          const status = reqErr?.response?.status;
-          if ((status === 502 || status === 503) && attempt < maxAttempts) {
-            console.log(`Server warming up (${status}, attempt ${attempt}/${maxAttempts}). Retrying in 3s...`);
-          } else {
-            throw reqErr;
-          }
-        }
-        await new Promise((r) => setTimeout(r, 3000));
-      }
+      const responseData = await uploadFormDataWithFetch<any>(
+        '/diagnosis/predict',
+        () => {
+          const formData = new FormData();
+          // @ts-ignore: FormData in React Native supports uri, name, type
+          formData.append('image', buildImageFormField(imageUri));
+          formData.append('crop_type', crop === 'auto' ? 'Unknown' : crop);
+          formData.append('language', language);
+          return formData;
+        },
+        { timeoutMs: 95000, maxAttempts: 3, preWake: true }
+      );
 
       if (
-        response.data &&
-        response.data.predicted_disease &&
-        response.data.predicted_disease !== 'Model Weights Missing'
+        responseData &&
+        responseData.predicted_disease &&
+        responseData.predicted_disease !== 'Model Weights Missing'
       ) {
-        cloudImageUrl = response.data.image_url || cloudImageUrl;
-        record = mapBackendToDiagnosisRecord(response.data, cloudImageUrl, crop);
+        cloudImageUrl = responseData.image_url || cloudImageUrl;
+        record = mapBackendToDiagnosisRecord(responseData, cloudImageUrl, crop);
       } else {
-        throw new Error(response.data?.message || 'AI model could not process leaf image.');
+        throw new Error(responseData?.message || 'AI model could not process leaf image.');
       }
     } catch (err: any) {
-      // Check if backend specifically identified image as NOT a plant!
       const detail = err?.response?.data?.detail;
       const status = err?.response?.status;
       if (
@@ -129,7 +99,6 @@ export const diagnosisService = {
     }
 
     try {
-      // Persist to client Firestore asynchronously without blocking UI
       await firebaseDbService.saveDiagnosis(record);
     } catch (e) {
       console.warn('Firestore client save notice:', e);

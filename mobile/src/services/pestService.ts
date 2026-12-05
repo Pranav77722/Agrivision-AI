@@ -1,4 +1,4 @@
-import apiClient from './api';
+import { buildImageFormField, uploadFormDataWithFetch } from './api';
 import { BoundingBox, PestDetectionResult } from '../types';
 
 interface BackendPestDetection {
@@ -148,22 +148,17 @@ function mapPestResponse(raw: any, imageUri: string): PestDetectionResult {
 export const pestService = {
   detectPests: async (imageUri: string): Promise<PestDetectionResult> => {
     try {
-      const formData = new FormData();
-      const filename = imageUri.split('/').pop() || 'pest.jpg';
-      const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : 'image/jpeg';
-
-      // @ts-ignore
-      formData.append('image', { uri: imageUri, name: filename, type });
-
-      const res = await apiClient.post<BackendPestResponse | PestDetectionResult>(
+      const resData = await uploadFormDataWithFetch<BackendPestResponse | PestDetectionResult>(
         '/pest/detect',
-        formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        }
+        () => {
+          const formData = new FormData();
+          // @ts-ignore
+          formData.append('image', buildImageFormField(imageUri, 'pest'));
+          return formData;
+        },
+        { timeoutMs: 45000, maxAttempts: 2, preWake: true }
       );
-      return mapPestResponse(res.data, imageUri);
+      return mapPestResponse(resData, imageUri);
     } catch {
       return {
         id: 'pest-' + Date.now(),
