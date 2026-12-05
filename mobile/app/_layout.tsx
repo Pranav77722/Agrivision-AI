@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -60,6 +61,53 @@ function RootNavigation() {
   );
 }
 
+class RootErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch() {
+    SplashScreen.hideAsync().catch(() => {});
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#0A140F', padding: 24, paddingTop: 56 }}>
+          <Text style={{ color: '#4ADE80', fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
+            Agrivision AI+ Recovery
+          </Text>
+          <ScrollView style={{ flex: 1, backgroundColor: '#122019', borderRadius: 12, padding: 12 }}>
+            <Text selectable style={{ color: '#F3F4F6', fontSize: 13 }}>
+              {this.state.error.message}
+              {'\n\n'}
+              {this.state.error.stack || ''}
+            </Text>
+          </ScrollView>
+          <TouchableOpacity
+            onPress={() => this.setState({ error: null })}
+            style={{
+              marginTop: 16,
+              backgroundColor: '#15803D',
+              paddingVertical: 14,
+              borderRadius: 12,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function RootLayout() {
   const [appIsReady, setAppIsReady] = useState(false);
   const initializeTheme = useThemeStore((s) => s.initializeTheme);
@@ -92,14 +140,16 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
-        <SafeAreaProvider>
-          <I18nextProvider i18n={i18n}>
-            <RootNavigation />
-          </I18nextProvider>
-        </SafeAreaProvider>
-      </QueryClientProvider>
-    </GestureHandlerRootView>
+    <RootErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <QueryClientProvider client={queryClient}>
+          <SafeAreaProvider>
+            <I18nextProvider i18n={i18n}>
+              <RootNavigation />
+            </I18nextProvider>
+          </SafeAreaProvider>
+        </QueryClientProvider>
+      </GestureHandlerRootView>
+    </RootErrorBoundary>
   );
 }
