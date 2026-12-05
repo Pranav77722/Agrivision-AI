@@ -1,55 +1,60 @@
 # 🌾 Agrivision AI+
 
-> **Next-Generation AI & Computer Vision Smart Agriculture Platform for Indian Farmers**
+> **ML-Powered Crop Pathology, Grad-CAM Explainability, Yield Forecasting & Agronomic Advisory Platform for Indian Farmers**
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
-[![React Native Expo](https://img.shields.io/badge/React%20Native-Expo%20SDK%2052-000000.svg?logo=expo)](https://expo.dev)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.15%2B-FF6F00.svg?logo=tensorflow)](https://tensorflow.org)
-[![Ultralytics YOLOv8](https://img.shields.io/badge/YOLOv8-Pest%20Detection-blueviolet.svg)](https://ultralytics.com)
-[![Cloudinary](https://img.shields.io/badge/Cloudinary-Media%20Cloud-3448C5.svg?logo=cloudinary)](https://cloudinary.com)
-[![Firebase Firestore](https://img.shields.io/badge/Firebase-Firestore%20Admin-FFCA28.svg?logo=firebase)](https://firebase.google.com)
+[![GitHub Release](https://img.shields.io/badge/Release-v1.0%20APK-1B5E20.svg?logo=android)](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg?logo=python)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
+[![React Native Expo](https://img.shields.io/badge/Expo-SDK%2058-000000.svg?logo=expo)](https://expo.dev)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-133%20Classes-5C4EE5.svg)](https://onnxruntime.ai)
+[![Firebase](https://img.shields.io/badge/Firebase-Auth%20%26%20Firestore-FFCA28.svg?logo=firebase)](https://firebase.google.com)
+[![Cloudinary](https://img.shields.io/badge/Cloudinary-Media%20CDN-3448C5.svg?logo=cloudinary)](https://cloudinary.com)
 
-Agrivision AI+ is an end-to-end precision agriculture and crop health diagnostic platform designed for Indian farmers. By integrating deep convolutional neural networks, computer vision, multi-spectral botanical foliage validation, real-time meteorological forecasting, and cloud persistence (Cloudinary & Firebase Firestore), the platform empowers farmers to detect crop diseases, assess damage severity, detect pests, and receive localized organic and chemical recommendations in their native language (**English**, **मराठी - Marathi**, **हिंदी - Hindi**).
+Agrivision AI+ is a full-stack mobile and FastAPI precision agriculture application built for Indian farmers. Farmers can capture or pick a crop photo, verify botanical foliage before inference, diagnose crop diseases via a 133-class ONNX classifier + multimodal vision engine, inspect zoomable Grad-CAM lesion heatmaps, save or share illustrated PDF advisory reports over WhatsApp and other apps, forecast harvest yield, scan for pests, consult the 24x7 Kisan Advisor, and sync everything securely across devices with Firebase Auth, Firestore, and Cloudinary — in **English**, **मराठी (Marathi)**, and **हिंदी (Hindi)**.
 
 ---
 
-## 📸 Key Features
+## 📱 Download Android App (v1.0)
 
-### 1. 🌿 Intelligent Leaf & Plant Pre-Verification (OOD Detection)
-- **Problem Solved**: Standard classification models produce false positive diagnoses on random objects (e.g. faces, desks, laptops, cloth).
-- **Solution**: Multi-stage botanical foliage and deep semantic validator:
-  - **Botanical Chlorophyll & Chlorosis**: Excess Green Index ($\text{ExG} = 2G - R - B$) and Normalized Excess Green ($\text{NExG} = \frac{2G - R - B}{R + G + B + \epsilon}$).
-  - **Human Skin / Body Part Rejection**: $YC_bC_r$ chroma filtering ($C_r \in [133, 173], C_b \in [77, 127]$) to reject selfies, fingers, or portraits.
-  - **Deep Semantic Object Filter**: MobileNetV2 ImageNet-1k backbone to distinguish botanical foliage from manufactured indoor objects.
-  - **Farmer Friendly Warning**: Gracefully alerts the farmer with `"🌱 No Plant or Leaf Detected"` and a one-click `"Retake Photo"` action.
+- **GitHub Release Page:** https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0
+- **Direct APK Download:** https://github.com/Pranav77722/Agrivision-AI/releases/download/v1.0/Agrivision-AI-Plus-v1.0.0.apk
+- **Package ID:** `com.agrivision.ai` | **Version:** `1.0.0` (`arm64-v8a`, Android 7.0+)
 
-### 2. 🔬 Disease Diagnosis (EfficientNetB3 - 38 Classes)
-- Classified against 38 canonical PlantVillage crop-disease categories (Tomato, Potato, Wheat, Rice, Apple, Corn, Grape, Pepper, Strawberry, etc.).
-- Softmax confidence scoring and top-5 ranked candidate predictions.
+---
 
-### 3. 🐛 Real-time Pest Detection (Ultralytics YOLOv8)
-- Bounding-box detection for 7 destructive agricultural pests:
-  - Aphids, Whitefly, Armyworm, Stem Borer, Leafhopper, Thrips, and Mites.
+## 📸 Implemented App Features
 
-### 4. 📊 Disease Severity Segmentation (U-Net)
-- Pixel-level semantic segmentation identifying healthy leaf tissue vs. necrotic lesions.
-- Calculates exact affected percentage and severity tier (`Healthy`, `Mild`, `Moderate`, `Severe`, `Critical`).
+### 1. 🔬 133-Class ML Crop Disease Diagnosis Pipeline
+- **Leaf & Plant Pre-Check (`PlantLeafDetector`)**: Rejects non-plant images (faces, indoor objects, empty frames) using Excess Green Index / Normalized Excess Green (`NExG`), `YCrCb` skin-chroma filtering, and optional MobileNetV2 semantic verification before running pathology inference.
+- **Hybrid ML Disease Classification (`Sarox RepViT-M0.9 ONNX` + `NVIDIA Vision Engine`)**:
+  - Evaluates against 133 crop-organ disease classes via ONNX Runtime (`backend/app/ml/weights/sarox_agridetect/model.onnx`) paired with multimodal vision enrichment (`NvidiaVisionService`) and multi-model consensus breakdown (`ensemble/index.tsx`).
+  - Supports **Auto Detect (ML)** and 11 selectable crops in the scanner UI: Tomato, Potato, Wheat, Rice/Paddy, Maize/Corn, Cotton, Soybean, Sugarcane, Chilli/Pepper, Apple, and Grape (including tuber/storage conditions).
+- **Animated ML Scanner Loader (`LeafScanLaserOverlay` & `MlStageStepper`)**: Live laser-sweep viewfinder animation and 4-stage progress feedback during analysis (`Checking foliage` -> `ML Model Analyzing 133 classes` -> `Mapping Grad-CAM & severity %` -> `Syncing Cloudinary + Firebase`).
 
-### 5. 🔍 Explainable AI (Grad-CAM)
-- Class Activation Mapping (Grad-CAM) visually highlights the exact spots and veins that influenced the model's prediction.
-- Heatmaps are automatically generated and saved to Cloudinary.
+### 2. 🔍 Interactive Zoomable Leaf & Grad-CAM Viewer
+- **Inline & Fullscreen Photo Switching (`ZoomableImageModal`)**: On both new results (`diagnosis/results.tsx`) and saved historical results (`diagnosis/[id].tsx`, `explainability/index.tsx`), tap any photo to open a fullscreen interactive viewer with:
+  - Smooth **pinch-to-zoom** (`1×`–`5×`), pan, double-tap zoom (`1×` ↔ `2.5×`), and one-handed `-` / `Reset` / `+` buttons (`react-native-gesture-handler` + `react-native-reanimated`).
+  - Instant switching between **Original Leaf Photo** and **Grad-CAM Lesion Heatmap** (`Red = High Attention`, `Yellow = Early Stress`, `Blue = Healthy`).
+  - Automatic on-demand Grad-CAM generation (`/api/v1/explainability/gradcam`) if an older saved scan lacks a stored heatmap URL.
 
-### 6. ☁️ Cloudinary & Firebase Firestore Cloud Sync
-- **Cloudinary**: High-resolution leaf scans and Grad-CAM heatmaps uploaded to folder `Agrivision/crop-scans` and `Agrivision/explainability`.
-- **Firebase Firestore**: Every completed diagnosis, farmer profile, disease metrics, severity score, and treatment plan is automatically persisted to collection `diagnoses` and `users` via the Firebase Admin SDK.
+### 3. 📄 PDF Advisory Reports with Photos (Save & Share Anywhere)
+- **On-Device Binary A4 PDF Generator (`reportPdfService.ts`)**: Generates standards-compliant PDF 1.4 diagnostic reports embedding **both the Original Crop Photo and Grad-CAM Lesion Heatmap** alongside farmer metadata, ML confidence, lesion severity percentage, organic/chemical/cultural/safety recommendations, and Kisan Call Centre Helpline (`1800-180-1551`).
+- **Auto-Create Before Save or Share (`reportStore.ts`)**: Clicking **Save PDF** or **Share PDF** on Reports (`reports/index.tsx`), Results (`diagnosis/results.tsx`), Previous Result Details (`diagnosis/[id].tsx`), or Treatment Plans (`recommendations/[id].tsx`) automatically creates the PDF if missing and reuses it if already created.
+- **Save to Device & Universal Share**: Save directly into device folders (Android `Downloads` via Storage Access Framework / iOS Files) or share the `.pdf` attachment via the native OS share sheet across **WhatsApp, Gmail, Telegram, Drive, and all installed apps**.
 
-### 7. ⛅ Live Weather & Hyperlocal Forecast
-- Real-time meteorological data via Open-Meteo for Sangamner, Ahilyanagar (Temperature, Relative Humidity, Rain, Wind Speed, UV index, and 7-day forecast).
+### 4. 🔐 Firebase Authentication, Firestore Sync & Complete Cloud Delete
+- **Firebase Auth**: Email or Mobile Number + Password sign-in, farmer account creation, password reset (`forgot-password.tsx`), and Firebase ID token / JWT verification (`firebase_auth_service.py`).
+- **Firestore Owner-Scoped Security Rules (`firestore.rules`)**: Synchronizes `users`, `diagnoses`, `chats`, and `reports` collections strictly per authenticated farmer UID.
+- **Cloudinary Media CDN + Full Deletion**: Uploads crop scans (`Agrivision/crop-scans`) and Grad-CAM heatmaps (`Agrivision/explainability`) to Cloudinary; deleting a scan (`POST /api/v1/diagnosis/{id}/delete`) removes the record from local storage, SQLite/PostgreSQL, Firestore, and destroys both Cloudinary images via signed `destroy` requests.
 
-### 8. 🌾 Farmer Profile & Mobile Authentication
-- Clean Mobile Number + Password registration and login (no OAuth client errors).
-- Tracks farmer metadata: Full Name, Mobile, Village (e.g. *Gunjalwadi*), Taluka/District (*Sangamner, Ahilyanagar*), State (*Maharashtra*), Farm Acreage, and Primary Crops (*Tomato, Soybean, Wheat, Cotton, etc.*).
+### 5. ⛅ Live GPS Weather, Insights Analytics & Field Tools
+- **GPS + Open-Meteo Weather (`weather_service.py`)**: Real-time temperature, humidity, rainfall, wind speed, and spraying safety advisories localized from device GPS (`expo-location`) with district fallback.
+- **Live Farm Insights (`(tabs)/insights.tsx`)**: Health score ring, scan trends, and pathogen frequency charts computed strictly from live Firebase-synced scans (`react-native-chart-kit`).
+- **Pest Scanner (`pest/index.tsx`)**: Colorimetric insect/cluster detection via `/api/v1/pest/detect` with bounding-box counts and organic/chemical/biological management guidance.
+- **Harvest Yield Forecaster (`yield/index.tsx`)**: Predicts Quintals/acre and estimated INR harvest value via `/api/v1/yield/predict` (`XGBoost` / `Random Forest` + agronomic benchmarks).
+- **24x7 Kisan Advisor (`assistant/index.tsx`)**: Multilingual agricultural chat powered by `/api/v1/assistant/chat` (`Gemini` / `OpenAI` with ICAR fallback guardrails) and saved to Firestore `chats`.
+- **ICAR Knowledge Hub & Scan Archive**: Offline-ready ICAR agronomy articles (`diseases`, `pests`, `fertilizers`, `irrigation`, `schemes`) and searchable, filterable scan archive (`archive/index.tsx`).
+- **Farmer-First UI**: Outdoor-contrast emerald/warm-field palette in Light & Dark modes with a spring-animated floating pill bottom bar (`PillTabBar.tsx`).
 
 ---
 
@@ -57,53 +62,49 @@ Agrivision AI+ is an end-to-end precision agriculture and crop health diagnostic
 
 ```mermaid
 flowchart TD
-    subgraph MobileApp ["Mobile App (React Native / Expo)"]
-        UI["Farmer UI (Expo Camera / Gallery)"]
-        AUTH["Auth & Farmer Profile<br/>(Phone + Password)"]
-        STORE["Zustand State Store"]
+    subgraph MobileApp ["Mobile App (Expo SDK 58 / React Native 0.88)"]
+        AUTH["Firebase Auth<br/>(Login / Signup / Reset)"]
+        UI["Farmer UI & Reanimated Scanner<br/>Zoomable Viewer & PDF Builder"]
+        STORE["Zustand Stores<br/>(Auth, Diagnosis, Reports)"]
     end
 
-    subgraph BackendAPI ["Backend Services (FastAPI + Python)"]
-        ROUTER["API Gateway / Routers"]
-        VAL["1. PlantLeafDetector<br/>(Botanical CV + MobileNetV2)"]
-        DIAG["2. Disease Classifier<br/>(EfficientNetB3)"]
-        PEST["3. Pest Detector<br/>(YOLOv8)"]
-        SEV["4. Severity Estimator<br/>(U-Net)"]
-        GCAM["5. Explainability<br/>(Grad-CAM)"]
-        YIELD["6. Yield Predictor<br/>(XGBoost + RF)"]
-        REC["7. Recommendation Engine<br/>(Organic & Chemical)"]
+    subgraph BackendAPI ["Backend API (FastAPI + Python 3.11)"]
+        GW["/api/v1 Routers"]
+        LEAF["PlantLeafDetector<br/>(ExG, YCrCb, Semantic Check)"]
+        CLF["133-Class Sarox RepViT ONNX<br/>+ NVIDIA Vision Engine"]
+        MODS["Severity CV | Grad-CAM | Pest CV<br/>XGBoost/RF Yield | Kisan Assistant"]
     end
 
-    subgraph CloudInfrastructure ["Cloud Infrastructure"]
-        CLD["Cloudinary Media Bucket<br/>(Agrivision/crop-scans)"]
-        FS["Firebase Firestore<br/>('diagnoses' & 'users')"]
+    subgraph CloudInfra ["Cloud Infrastructure (Voroa, Firebase, Cloudinary)"]
+        CLD["Cloudinary CDN<br/>(crop-scans & explainability)"]
+        FS["Firebase Firestore<br/>(users, diagnoses, chats, reports)"]
         METEO["Open-Meteo Weather API"]
     end
 
-    UI --> ROUTER
-    AUTH --> ROUTER
-    ROUTER --> VAL
-    VAL -- "Not a Leaf" --> UI
-    VAL -- "Valid Leaf" --> CLD
-    CLD --> DIAG & PEST & SEV & GCAM
-    DIAG & PEST & SEV --> REC
-    REC --> FS
-    METEO --> UI
-    FS --> UI
+    AUTH --> FS
+    UI --> STORE
+    STORE --> GW
+    GW --> LEAF
+    LEAF -- "Non-Plant Image" --> UI
+    LEAF -- "Valid Plant" --> CLF & MODS
+    CLF & MODS --> CLD & FS
+    CLD & FS --> UI
+    METEO --> GW
 ```
 
 ---
 
-## 🧠 Model Suite Summary
+## 🧠 Inference & ML Suite Summary
 
-| Model | Architecture | File Location | Task | Status |
-|---|---|---|---|---|
-| **Plant & Leaf Validator** | MobileNetV2 + Multi-spectral CV | `backend/app/ml/disease/leaf_detector.py` | Out-Of-Domain leaf validation | ✅ Active |
-| **Disease Classifier** | EfficientNetB3 (Keras) | `ml/models/weights/efficientnetb3_disease.h5` | 38 Crop-Disease Classes | ✅ Active |
-| **Pest Detector** | Ultralytics YOLOv8 (PyTorch) | `ml/models/weights/yolov8_pest.pt` | Bounding-box pest detection | ✅ Active |
-| **Severity Estimator** | U-Net Segmentation | `ml/models/weights/unet_severity.h5` | Pixel lesion segmentation | ✅ Active |
-| **Explainability** | Grad-CAM | `backend/app/ml/explainability/gradcam.py` | Heatmap overlay | ✅ Active |
-| **Yield Predictor** | XGBoost Regressor | `ml/models/weights/xgboost_yield.joblib` | Crop yield prediction | ✅ Active |
+| Component | Engine / Method | Location | Task |
+|---|---|---|---|
+| **Plant & Leaf Validator** | OpenCV ExG/NExG + `YCrCb` skin filter + optional MobileNetV2 | [leaf_detector.py](backend/app/ml/disease/leaf_detector.py) | Pre-scan botanical validation |
+| **133-Class Disease Model** | Sarox RepViT-M0.9 (`model.onnx`, ONNX Runtime) | [sarox_vision_service.py](backend/app/services/sarox_vision_service.py) | Leaf, fruit & stem disease classification |
+| **Multimodal Vision Engine** | NVIDIA NIM Vision (`NvidiaVisionService`) | [nvidia_vision_service.py](backend/app/services/nvidia_vision_service.py) | Visual pathology + localized treatments |
+| **Severity Analyzer** | HSV/RGB chlorophyll vs. necrotic segmentation | [analyzer.py](backend/app/ml/severity/analyzer.py) | Affected leaf area % & urgency |
+| **Grad-CAM Explainability** | Saliency & class activation heatmap generator | [gradcam.py](backend/app/ml/explainability/gradcam.py) | Lesion hotspot visualization |
+| **Pest Detector** | Colorimetric spot & insect cluster detection | [detector.py](backend/app/ml/pest/detector.py) | Pest detection & count estimation |
+| **Yield Predictor** | XGBoost / Random Forest + ICAR agronomic baselines | [predictor.py](backend/app/ml/yield_model/predictor.py) | Yield & revenue projection |
 
 ---
 
@@ -111,33 +112,43 @@ flowchart TD
 
 ```
 Agrivision-AI/
-├── backend/                  # FastAPI Python backend
+├── backend/
 │   ├── app/
-│   │   ├── api/routes/       # Endpoints (auth, diagnosis, weather, recommendations)
-│   │   ├── core/             # Configuration, database, security
-│   │   ├── ml/               # Machine learning inference modules
-│   │   │   ├── disease/      # Leaf detector, EfficientNetB3, ensemble
-│   │   │   ├── pest/         # YOLOv8 pest detector
-│   │   │   ├── severity/     # U-Net severity estimator
-│   │   │   ├── explainability/ # Grad-CAM generator
-│   │   │   └── yield_model/  # XGBoost / Random Forest
-│   │   └── services/         # Storage (Cloudinary), Firestore, Weather
-│   └── requirements.txt
-├── mobile/                   # React Native (Expo SDK 52) application
-│   ├── app/                  # Expo Router file-based screens
-│   │   ├── (auth)/           # Login, Register, Welcome
-│   │   ├── (tabs)/           # Dashboard, Diagnose, Insights, Knowledge, Profile
-│   │   └── diagnosis/        # Camera, Preview, Results, Explainability
+│   │   ├── api/routes/          # auth, users, diagnosis, ensemble, pest_detection,
+│   │   │                        # severity, explainability, yield_prediction,
+│   │   │                        # recommendations, knowledge, assistant, reports,
+│   │   │                        # language, weather, health
+│   │   ├── core/                # config.py, database.py, security.py
+│   │   ├── ml/                  # leaf_detector, classifier, ensemble, gradcam,
+│   │   │                        # pest detector, severity analyzer, yield predictor,
+│   │   │                        # weights/sarox_agridetect/model.onnx
+│   │   ├── services/            # diagnosis_service, sarox_vision_service,
+│   │   │                        # nvidia_vision_service, firebase_auth_service,
+│   │   │                        # firestore_service, storage_service (Cloudinary),
+│   │   │                        # weather_service, assistant_service, report_service
+│   │   ├── models/, schemas/, repositories/, tests/
+│   ├── Dockerfile, Procfile, nixpacks.toml, requirements.txt
+├── mobile/
+│   ├── app/
+│   │   ├── (auth)/              # welcome, login, register, forgot-password
+│   │   ├── (tabs)/              # index (Home), diagnose, insights, knowledge, profile
+│   │   ├── diagnosis/           # camera, preview, results, [id]
+│   │   ├── archive/, assistant/, ensemble/, explainability/,
+│   │   │   pest/, recommendations/[id], reports/, settings/, severity/, yield/
 │   ├── src/
-│   │   ├── components/       # UI components & Design system
-│   │   ├── services/         # API, Cloudinary, Firebase, Weather
-│   │   └── i18n/             # Multilingual locales (en, mr, hi)
-│   └── package.json
-├── ml/                       # ML training scripts and pipeline utilities
-│   ├── training/             # Scripts to train disease, pest, severity, yield
-│   ├── models/weights/       # Model weights (.h5, .pt, .joblib)
-│   └── configs/              # Class labels metadata
-└── docs/                     # Architectural and API documentation
+│   │   ├── components/          # PillTabBar, MlAnalyzingOverlay, ZoomableImageModal,
+│   │   │                        # ResultCard, DiagnosisCard, WeatherCard, QuickActions, UI
+│   │   ├── services/            # api, authService, diagnosisService, firebase,
+│   │   │                        # pestService, yieldService, assistantService,
+│   │   │                        # weatherService, reportPdfService
+│   │   ├── store/               # authStore, diagnosisStore, reportStore, themeStore, languageStore
+│   │   ├── i18n/                # Locales: en, mr, hi
+│   │   └── theme/               # Farmer-first outdoor colors, shadows, typography
+│   └── package.json, app.json, LICENSE
+├── ml/                          # Offline training & evaluation scripts (`ml/training/`, `ml/models/weights/`)
+├── docs/                        # Architecture, schema & deployment references
+├── firestore.rules, storage.rules, firebase.json
+└── Agrivision-AI-Plus-v1.0.0.apk
 ```
 
 ---
@@ -145,71 +156,40 @@ Agrivision-AI/
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- **Python**: 3.10 or higher
-- **Node.js**: 18 or higher & npm / yarn
-- **Expo CLI**: `npm install -g expo-cli`
-- **ADB** (for physical Android device testing)
+- **Python:** 3.11+
+- **Node.js:** 18+ & npm
+- **Expo Go** (for development) or Android APK from [Releases v1.0](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0)
 
----
-
-### 1. Backend Setup
+### 1. Backend Setup (`backend/`)
 
 ```bash
 cd backend
-
-# Create and activate virtual environment
 python -m venv .venv
-source .venv/bin/activate   # On Windows: .venv\Scripts\activate
-
-# Install dependencies
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# Configure environment variables (.env)
-# Set your Cloudinary credentials and Firebase Service Account path:
-# CLOUDINARY_CLOUD_NAME=dcy10jvpr
-# CLOUDINARY_API_KEY=888698221837125
-# CLOUDINARY_API_SECRET=your_secret
-# CLOUDINARY_FOLDER=Agrivision
-# FIREBASE_CREDENTIALS_PATH=.firebase/service-account.json
-
-# Start the FastAPI development server
+# Configure backend/.env (Cloudinary, Firebase Admin, NVIDIA NIM / LLM keys, DB URL)
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-Swagger API docs available at: `http://localhost:8000/docs`
 
----
+API interactive docs: `http://localhost:8000/api/v1/docs` | Healthcheck: `http://localhost:8000/api/v1/health`
 
-### 2. Mobile App Setup
+### 2. Mobile App Setup (`mobile/`)
 
 ```bash
 cd mobile
-
-# Install dependencies
 npm install
 
-# Configure environment variables (.env)
-# EXPO_PUBLIC_API_URL=http://localhost:8000/api/v1
-# EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=dcy10jvpr
-# EXPO_PUBLIC_CLOUDINARY_API_KEY=888698221837125
-# EXPO_PUBLIC_CLOUDINARY_API_SECRET=your_secret
-# EXPO_PUBLIC_CLOUDINARY_FOLDER=Agrivision
-
-# Start Expo Metro Bundler
-npx expo start
+# Configure mobile/.env (EXPO_PUBLIC_API_URL, EXPO_PUBLIC_FIREBASE_*, EXPO_PUBLIC_CLOUDINARY_*)
+npx expo start --go --clear
 ```
 
----
-
-### 3. Running on Physical Android Device via USB
+### 3. Build Standalone Android Release APK
 
 ```bash
-# Enable USB Debugging on your phone, then reverse ports:
-adb reverse tcp:8081 tcp:8081
-adb reverse tcp:8000 tcp:8000
-
-# Launch Expo on Android
-cd mobile
-npx expo start --android
+cd mobile/android
+./gradlew assembleRelease --no-daemon
+# Output: mobile/android/app/build/outputs/apk/release/app-release.apk
 ```
 
 ---
@@ -226,4 +206,4 @@ npx expo start --android
 
 ## 🛡️ License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+Licensed under the MIT License — see [mobile/LICENSE](mobile/LICENSE) for details.
