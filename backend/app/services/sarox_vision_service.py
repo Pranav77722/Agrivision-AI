@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -95,6 +96,13 @@ def _get_runtime() -> Optional[_SaroxRuntime]:
             return None
 
         try:
+            if os.getenv("DISABLE_SAROX_ONNX", "").lower() in ("1", "true", "yes"):
+                logger.info("Sarox ONNX disabled via DISABLE_SAROX_ONNX env flag.")
+                _LOAD_FAILED = True
+                return None
+
+            os.environ.setdefault("OMP_NUM_THREADS", "1")
+            os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
             import onnxruntime as ort
 
             if not _ensure_model_files(_DEFAULT_WEIGHTS_DIR):
@@ -103,7 +111,12 @@ def _get_runtime() -> Optional[_SaroxRuntime]:
 
             cfg = json.loads((_DEFAULT_WEIGHTS_DIR / "config.json").read_text(encoding="utf-8"))
             opts = ort.SessionOptions()
-            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            # Keep memory & threads bounded inside 512 MB Voroa containers
+            opts.intra_op_num_threads = 1
+            opts.inter_op_num_threads = 1
+            opts.enable_cpu_mem_arena = False
+            opts.enable_mem_pattern = False
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
             onnx_rel = cfg.get("onnx", {}).get("file", "model.onnx")
             session = ort.InferenceSession(
                 str(_DEFAULT_WEIGHTS_DIR / onnx_rel),

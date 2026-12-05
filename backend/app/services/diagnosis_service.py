@@ -62,8 +62,11 @@ class DiagnosisService:
             logger.error(f"Invalid image format: {e}")
             raise ValueError("Invalid image file. Please upload a valid JPG or PNG.")
 
-        # 1.5. Plant & Leaf Out-of-Domain Verification
-        validation = self.check_is_plant(image_bytes)
+        from app.services.sarox_vision_service import SaroxVisionService
+        from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
+
+        # 1.5. Plant & Leaf Out-of-Domain Verification (offload CPU CV off event loop)
+        validation = await asyncio.to_thread(self.check_is_plant, image_bytes)
         if not validation["is_plant"]:
             logger.warning(
                 f"Image rejected - NOT a plant leaf: object={validation['detected_object']}, "
@@ -75,18 +78,24 @@ class DiagnosisService:
                 reasons=validation["reasons"],
             )
 
-        # 2. Run 133-class pretrained Sarox ONNX classifier + CPU analyses before concurrent network I/O
-        disease_res = self.classifier.predict(image, crop_hint=crop_type or "Unknown")
+        # 2. Run 133-class pretrained Sarox ONNX classifier + CPU analyses off the asyncio loop
+        def _run_local_cv_and_onnx() -> tuple:
+            d_res = self.classifier.predict(image, crop_hint=crop_type or "Unknown")
+            s_res = self.severity_analyzer.analyze(image)
+            p_res = self.pest_detector.detect(image)
+            e_res = self.gradcam_generator.generate(image)
+            try:
+                sx_res = SaroxVisionService.predict(image_bytes, crop_hint=crop_type or "Unknown")
+            except Exception as sx_err:
+                logger.warning(f"Sarox ONNX inference skipped: {sx_err}")
+                sx_res = None
+            return d_res, s_res, p_res, e_res, sx_res
+
+        disease_res, severity_res, pest_res, explain_res, sarox_res = await asyncio.to_thread(
+            _run_local_cv_and_onnx
+        )
         predicted_disease = disease_res["predicted_disease"]
         detected_crop = disease_res["crop_type"] if crop_type == "Unknown" else crop_type
-        severity_res = self.severity_analyzer.analyze(image)
-        pest_res = self.pest_detector.detect(image)
-        explain_res = self.gradcam_generator.generate(image)
-
-        from app.services.sarox_vision_service import SaroxVisionService
-        from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
-
-        sarox_res = SaroxVisionService.predict(image_bytes, crop_hint=crop_type or "Unknown")
         has_usable_sarox = bool(
             sarox_res
             and sarox_res.get("status") in {"success", "uncertain"}
