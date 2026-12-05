@@ -230,21 +230,37 @@ class NvidiaVisionService:
     """
 
     @classmethod
-    def _build_prompt(cls, crop_hint: str, language: str) -> str:
+    def _build_prompt(
+        cls,
+        crop_hint: str,
+        language: str,
+        sarox_hint: Optional[Dict[str, Any]] = None,
+    ) -> str:
         lang_label = _LANG_NAMES.get(language, "English")
         hint_clean = (
             crop_hint.strip()
             if crop_hint and crop_hint.strip().lower() not in {"unknown", "auto", "none"}
             else "Auto-detect from image"
         )
+        classifier_context = ""
+        if sarox_hint and sarox_hint.get("status") != "unknown" and sarox_hint.get("top_predictions"):
+            top_str = ", ".join(
+                f"{p['predicted_disease']} ({round(p['confidence'] * 100, 1)}%)"
+                for p in sarox_hint["top_predictions"][:3]
+            )
+            classifier_context = (
+                f"\n- Calibrated 133-class Plant Pathology ONNX Classifier candidates: [{top_str}]. "
+                "Verify visually against the pixels; if consistent with the leaf morphology and lesions, "
+                "keep that crop species instead of guessing another."
+            )
         return f"""You are an expert plant pathologist and field agronomist.
 Inspect the leaf in this photo carefully and produce an accurate, visually grounded differential diagnosis.
 
 CRITICAL RULES:
-1. Examine leaf morphology FIRST (monocot parallel veins like Maize/Wheat/Rice vs. compound serrated leaflets like Tomato/Potato vs. broad/lobed leaves like Cotton/Grape/Soybean vs. smooth oval like Pepper/Apple/Citrus) BEFORE guessing any crop species.
-2. Examine lesion evidence carefully (shape, color, rings, halos, powder, rust pustules, mosaic mottling, water-soaked margins, or healthy green lamina) BEFORE naming the disease.
-3. Optional user crop hint: '{hint_clean}'. Use it only if consistent with the leaf morphology; NEVER default to Tomato unless Tomato morphology is clearly present.
-4. NEVER repeat or default to any single disease name. Differentiate accurately based ONLY on what is visible:
+- Examine leaf morphology FIRST (monocot parallel veins like Maize/Wheat/Rice vs. compound serrated leaflets like Tomato/Potato vs. broad/lobed leaves like Cotton/Grape/Soybean vs. smooth oval like Pepper/Apple/Citrus) BEFORE guessing any crop species.
+- Examine lesion evidence carefully (shape, color, rings, halos, powder, rust pustules, mosaic mottling, water-soaked margins, or healthy green lamina) BEFORE naming the disease.
+- Optional user crop hint: '{hint_clean}'. Use it only if consistent with the leaf morphology; NEVER default to Tomato unless Tomato morphology is clearly present.{classifier_context}
+- NEVER repeat or default to any single disease name. Differentiate accurately based ONLY on what is visible:
    - Concentric brown/black target rings + yellow halo -> Early Blight / Alternaria Leaf Spot
    - Numerous small round dark-bordered spots with pale/gray centers -> Septoria Leaf Spot
    - Tiny dark angular/greasy water-soaked lesions -> Bacterial Spot / Bacterial Blight
@@ -253,7 +269,7 @@ CRITICAL RULES:
    - Raised orange/rust-brown spore pustules -> Rust
    - Light/dark green mosaic mottling, curling, or yellowing without necrotic rings -> Viral Mosaic / Leaf Curl Virus
    - Clean, intact green foliage without spots, rot, or mildew -> Healthy Foliage (is_healthy: true, severity_level: "Healthy", diseased_area_percent: 0.0, healthy_area_percent: 100.0)
-5. Write all text descriptions (symptoms, organic_control, chemical_control, cultural_practices, safety_measures, dosage, urgency_window, focus_description) in {lang_label}. Keep JSON keys in English.
+- Write all text descriptions (symptoms, organic_control, chemical_control, cultural_practices, safety_measures, dosage, urgency_window, focus_description) in {lang_label}. Keep JSON keys in English.
 
 Return ONLY valid JSON matching this schema (no markdown fences):
 {{
@@ -363,6 +379,7 @@ Return ONLY valid JSON matching this schema (no markdown fences):
         crop_hint: str = "Unknown",
         cloud_image_url: Optional[str] = None,
         language: str = "en",
+        sarox_hint: Optional[Dict[str, Any]] = None,
     ) -> Optional[Dict[str, Any]]:
         """Analyze a leaf image using NVIDIA NIM Vision API with key & model failover."""
         all_keys = [settings.NVIDIA_API_KEY] + [k for k in settings.NVIDIA_BACKUP_KEYS if k]
@@ -375,7 +392,7 @@ Return ONLY valid JSON matching this schema (no markdown fences):
         if not image_target:
             return None
 
-        prompt = cls._build_prompt(crop_hint=crop_hint, language=language)
+        prompt = cls._build_prompt(crop_hint=crop_hint, language=language, sarox_hint=sarox_hint)
 
         models_to_try: List[str] = [settings.NVIDIA_MODEL]
         fallback_model = getattr(settings, "NVIDIA_FALLBACK_MODEL", "")

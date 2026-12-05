@@ -33,6 +33,8 @@ build/
 *.pt
 *.pth
 *.onnx
+!backend/app/ml/weights/sarox_agridetect/*.onnx
+!backend/app/ml/weights/sarox_agridetect/*.json
 *.tflite
 *.pb
 ml/models/weights/

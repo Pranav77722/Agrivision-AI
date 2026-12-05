@@ -75,7 +75,7 @@ class DiagnosisService:
                 reasons=validation["reasons"],
             )
 
-        # 2. Prepare lightweight CPU analyses before concurrent network I/O
+        # 2. Run 133-class pretrained Sarox ONNX classifier + CPU analyses before concurrent network I/O
         disease_res = self.classifier.predict(image, crop_hint=crop_type or "Unknown")
         predicted_disease = disease_res["predicted_disease"]
         detected_crop = disease_res["crop_type"] if crop_type == "Unknown" else crop_type
@@ -83,7 +83,36 @@ class DiagnosisService:
         pest_res = self.pest_detector.detect(image)
         explain_res = self.gradcam_generator.generate(image)
 
+        from app.services.sarox_vision_service import SaroxVisionService
         from app.services.nvidia_vision_service import NvidiaVisionService, normalize_crop_name
+
+        sarox_res = SaroxVisionService.predict(image_bytes, crop_hint=crop_type or "Unknown")
+        has_usable_sarox = bool(
+            sarox_res
+            and sarox_res.get("status") in {"success", "uncertain"}
+            and float(sarox_res.get("confidence", 0.0)) >= 0.35
+        )
+        if has_usable_sarox and sarox_res:
+            predicted_disease = sarox_res["predicted_disease"]
+            detected_crop = sarox_res["crop_type"]
+            disease_res["predicted_disease"] = predicted_disease
+            disease_res["crop_type"] = detected_crop
+            disease_res["confidence"] = float(sarox_res["confidence"])
+            disease_res["model_version"] = sarox_res["model_version"][:50]
+            disease_res["inference_time_ms"] = sarox_res["inference_time_ms"]
+            disease_res["ensemble_results"]["models"] = [
+                {
+                    "model_name": "Sarox RepViT-M0.9 ONNX (133-Class)",
+                    "prediction": p["predicted_disease"],
+                    "confidence": float(p["confidence"]),
+                    "weight": round(0.70 if idx == 0 else (0.20 if idx == 1 else 0.10), 2),
+                }
+                for idx, p in enumerate(sarox_res.get("top_predictions", [])[:3])
+            ]
+            disease_res["ensemble_results"]["consensus_agreement"] = float(sarox_res["confidence"])
+            if sarox_res["is_healthy"]:
+                severity_res["severity_level"] = "Healthy"
+                severity_res["severity_percentage"] = 0.0
 
         async def _upload_original() -> str:
             if cloud_image_url and cloud_image_url.startswith("http"):
@@ -100,9 +129,10 @@ class DiagnosisService:
             try:
                 return await NvidiaVisionService.analyze_leaf(
                     image_bytes=image_bytes,
-                    crop_hint=crop_type or "Unknown",
+                    crop_hint=detected_crop if has_usable_sarox else (crop_type or "Unknown"),
                     cloud_image_url=cloud_image_url,
                     language=language,
+                    sarox_hint=sarox_res,
                 )
             except Exception as ne:
                 logger.warning(f"NVIDIA Vision enhancement skipped: {ne}")
@@ -122,36 +152,63 @@ class DiagnosisService:
 
         if nvidia_res and nvidia_res.get("predicted_disease"):
             logger.info(f"Applying NVIDIA NIM Vision diagnosis: {nvidia_res['predicted_disease']}")
-            predicted_disease = nvidia_res["predicted_disease"]
-            detected_crop = normalize_crop_name(
+            nvidia_crop = normalize_crop_name(
                 str(nvidia_res.get("crop_type") or ""),
                 fallback_crop=detected_crop,
             )
+            nvidia_disease = nvidia_res["predicted_disease"]
+            nvidia_conf = float(nvidia_res.get("confidence", 0.90))
 
-            conf_val = float(nvidia_res.get("confidence", 0.90))
+            # If pretrained ONNX identified a non-tomato crop with high confidence, guard against VLM Tomato bias
+            sarox_locked_non_tomato = bool(
+                has_usable_sarox
+                and sarox_res
+                and sarox_res.get("status") == "success"
+                and sarox_res["crop_type"].lower() != "tomato"
+                and nvidia_crop.lower() == "tomato"
+            )
+            if sarox_locked_non_tomato and sarox_res:
+                predicted_disease = sarox_res["predicted_disease"]
+                detected_crop = sarox_res["crop_type"]
+                conf_val = float(sarox_res["confidence"])
+            else:
+                predicted_disease = nvidia_disease
+                detected_crop = nvidia_crop
+                conf_val = nvidia_conf
+
             disease_res["confidence"] = conf_val
             vision_model_id = nvidia_res.get("vision_model") or "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
-            disease_res["model_version"] = vision_model_id[:50]
+            disease_res["model_version"] = (
+                f"Sarox+Nemotron3"[:50] if has_usable_sarox else vision_model_id[:50]
+            )
 
-            cv_pred = disease_res["predicted_disease"]
-            cv_conf = float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val))
+            secondary_model = (
+                {
+                    "model_name": "Sarox RepViT-M0.9 ONNX (133-Class)",
+                    "prediction": sarox_res["predicted_disease"],
+                    "confidence": float(sarox_res["confidence"]),
+                    "weight": 0.45,
+                }
+                if has_usable_sarox and sarox_res
+                else {
+                    "model_name": "Botanical Foliar CV",
+                    "prediction": disease_res["predicted_disease"],
+                    "confidence": float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val)),
+                    "weight": 0.30,
+                }
+            )
             disease_res["ensemble_results"]["models"] = [
                 {
                     "model_name": "NVIDIA Nemotron-3 Omni Vision",
-                    "prediction": predicted_disease,
-                    "confidence": conf_val,
-                    "weight": 0.70,
+                    "prediction": nvidia_disease,
+                    "confidence": nvidia_conf,
+                    "weight": 0.55 if has_usable_sarox else 0.70,
                 },
-                {
-                    "model_name": "Botanical Foliar CV",
-                    "prediction": cv_pred,
-                    "confidence": cv_conf,
-                    "weight": 0.30,
-                },
+                secondary_model,
             ]
             disease_res["ensemble_results"]["consensus_agreement"] = conf_val
             disease_res["ensemble_results"]["nvidia_nemotron_vision"] = {
-                "disease": nvidia_res["predicted_disease"],
+                "disease": predicted_disease,
                 "crop_type": detected_crop,
                 "is_healthy": bool(nvidia_res.get("is_healthy", False)),
                 "confidence": conf_val,
