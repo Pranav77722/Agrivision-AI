@@ -28,9 +28,17 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor with graceful error formatting
+// Response interceptor with HTML wake-up guard and graceful error formatting
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (
+      typeof response.data === 'string' &&
+      /<!doctype\s+html|<html/i.test(response.data)
+    ) {
+      return Promise.reject(new Error('Server is starting up (HTML interstitial)'));
+    }
+    return response;
+  },
   async (error: AxiosError) => {
     if (error.response?.status === 401) {
       console.warn('Unauthorized 401 encountered, token may be expired');

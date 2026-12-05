@@ -24,11 +24,9 @@ export default function PestDetectionScreen() {
   const handleScanPest = async () => {
     try {
       const picked = await pickImageFromGallery();
-      const imageUri =
-        picked?.uri ||
-        'https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=600&q=80';
+      if (!picked?.uri) return;
       setLoading(true);
-      const res = await pestService.detectPests(imageUri);
+      const res = await pestService.detectPests(picked.uri);
       setResult(res);
     } catch {
       Alert.alert(t('common:error'), t('common:networkError'));
@@ -69,7 +67,7 @@ export default function PestDetectionScreen() {
             <View style={styles.imageWrapper}>
               <Image source={{ uri: result.imageUri }} style={styles.detectedImage} />
               {showBoxes &&
-                result.boundingBoxes.map((box, idx) => (
+                (result.boundingBoxes ?? []).map((box, idx) => (
                   <View
                     key={idx}
                     style={[
@@ -120,13 +118,22 @@ export default function PestDetectionScreen() {
                     {t('pest:count')}: {result.totalPests}
                   </Text>
                 </View>
-                <Badge label={result.threatLevel.toUpperCase()} variant="danger" />
+                <Badge
+                  label={(result.threatLevel || 'low').toUpperCase()}
+                  variant={
+                    result.threatLevel === 'high'
+                      ? 'danger'
+                      : result.threatLevel === 'moderate'
+                      ? 'warning'
+                      : 'success'
+                  }
+                />
               </View>
             </Card>
 
             {/* Organic Solutions */}
             <Card title={t('pest:organicControl')} style={styles.controlCard}>
-              {result.organicControl.map((sol, i) => (
+              {(result.organicControl ?? []).map((sol, i) => (
                 <View key={i} style={styles.bulletRow}>
                   <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
                   <Text style={[styles.controlText, { color: theme.colors.textSecondary }]}>
@@ -138,7 +145,7 @@ export default function PestDetectionScreen() {
 
             {/* Chemical Sprays */}
             <Card title={t('pest:chemicalControl')} style={styles.controlCard}>
-              {result.chemicalControl.map((sol, i) => (
+              {(result.chemicalControl ?? []).map((sol, i) => (
                 <View key={i} style={styles.bulletRow}>
                   <Ionicons name="flask-outline" size={16} color={theme.colors.danger} />
                   <Text style={[styles.controlText, { color: theme.colors.textSecondary }]}>
@@ -150,7 +157,7 @@ export default function PestDetectionScreen() {
 
             {/* Biological Control */}
             <Card title={t('pest:biologicalControl')} style={styles.controlCard}>
-              {result.biologicalControl.map((sol, i) => (
+              {(result.biologicalControl ?? []).map((sol, i) => (
                 <View key={i} style={styles.bulletRow}>
                   <Ionicons name="shield-outline" size={16} color={theme.colors.primary} />
                   <Text style={[styles.controlText, { color: theme.colors.textSecondary }]}>
