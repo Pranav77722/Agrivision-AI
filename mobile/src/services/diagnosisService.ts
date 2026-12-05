@@ -1,4 +1,4 @@
-import apiClient, { buildImageFormField, uploadFormDataWithFetch } from './api';
+import apiClient, { buildImageFormField, uploadFormData } from './api';
 import { CropType, DiagnosisRecord, IndividualModelPrediction, SeverityClass } from '../types';
 import firebaseDbService from './firebase';
 import { useLanguageStore } from '../store/languageStore';
@@ -22,7 +22,7 @@ export const diagnosisService = {
    */
   validateLeafImage: async (imageUri: string): Promise<{ isPlant: boolean; message: string; detectedObject?: string }> => {
     try {
-      const data = await uploadFormDataWithFetch<any>(
+      const data = await uploadFormData<any>(
         '/diagnosis/validate-image',
         () => {
           const formData = new FormData();
@@ -57,7 +57,7 @@ export const diagnosisService = {
 
     let record: DiagnosisRecord;
     try {
-      const responseData = await uploadFormDataWithFetch<any>(
+      const responseData = await uploadFormData<any>(
         '/diagnosis/predict',
         () => {
           const formData = new FormData();

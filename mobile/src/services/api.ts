@@ -82,12 +82,53 @@ export function buildImageFormField(imageUri: string, prefix = 'leaf') {
   return { uri: imageUri, name: filename, type };
 }
 
+interface XhrResponse {
+  status: number;
+  contentType: string;
+  text: string;
+}
+
+function sendMultipartXhr(
+  url: string,
+  formData: FormData,
+  token: string | null,
+  timeoutMs: number
+): Promise<XhrResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.timeout = timeoutMs;
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        contentType: xhr.getResponseHeader('content-type') || '',
+        text: xhr.responseText || '',
+      });
+    };
+    xhr.onerror = () => {
+      reject(new Error('Network connection failed while uploading leaf photo.'));
+    };
+    xhr.ontimeout = () => {
+      const err: any = new Error('Diagnosis took longer than expected. Please check your connection and try again.');
+      err.name = 'AbortError';
+      reject(err);
+    };
+
+    xhr.send(formData as any);
+  });
+}
+
 /**
- * Upload multipart/form-data using native React Native fetch() instead of Axios,
- * allowing OkHttp to attach the proper multipart boundary and avoiding XHR
- * timeout/Network Error issues on Android file:// and content:// URIs.
+ * Upload multipart/form-data via React Native native XMLHttpRequest, avoiding both
+ * Axios header-stripping bugs and Expo SDK 58 fetch's "Unsupported FormDataPart
+ * implementation" error on React Native { uri, name, type } parts.
  */
-export async function uploadFormDataWithFetch<T = any>(
+export async function uploadFormData<T = any>(
   path: string,
   buildFormData: () => FormData,
   options: MultipartUploadOptions = {}
@@ -110,30 +151,13 @@ export async function uploadFormDataWithFetch<T = any>(
   let lastError: any;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
     try {
-      const headers: Record<string, string> = {
-        Accept: 'application/json',
-      };
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
+      const res = await sendMultipartXhr(url, buildFormData(), token, timeoutMs);
+      const { status, contentType, text: rawText } = res;
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: buildFormData(),
-        signal: controller.signal,
-      });
-
-      const contentType = res.headers.get('content-type') || '';
-      const rawText = await res.text();
-
-      if (isHtmlResponse(rawText, contentType) || [502, 503, 504].includes(res.status)) {
+      if (isHtmlResponse(rawText, contentType) || [502, 503, 504].includes(status)) {
         if (attempt < maxAttempts) {
-          console.log(`Server warming up (${res.status}, attempt ${attempt}/${maxAttempts}). Retrying...`);
+          console.log(`Server warming up (${status}, attempt ${attempt}/${maxAttempts}). Retrying...`);
           await ensureBackendAwake(25000);
           continue;
         }
@@ -147,14 +171,14 @@ export async function uploadFormDataWithFetch<T = any>(
         parsed = { message: rawText };
       }
 
-      if (!res.ok) {
+      if (status < 200 || status >= 300) {
         const err: any = new Error(
           parsed?.detail?.message ||
             (typeof parsed?.detail === 'string' ? parsed.detail : null) ||
             parsed?.message ||
-            `Server returned status ${res.status}`
+            `Server returned status ${status}`
         );
-        err.response = { status: res.status, data: parsed };
+        err.response = { status, data: parsed };
         throw err;
       }
 
@@ -163,10 +187,7 @@ export async function uploadFormDataWithFetch<T = any>(
       if (err?.response) {
         throw err;
       }
-      lastError =
-        err?.name === 'AbortError'
-          ? new Error('Diagnosis took longer than expected. Please check your connection and try again.')
-          : err;
+      lastError = err;
 
       if (attempt < maxAttempts) {
         console.warn(`Upload attempt ${attempt}/${maxAttempts} failed (${lastError?.message}). Retrying...`);
@@ -175,8 +196,6 @@ export async function uploadFormDataWithFetch<T = any>(
         continue;
       }
       throw lastError;
-    } finally {
-      clearTimeout(timer);
     }
   }
 

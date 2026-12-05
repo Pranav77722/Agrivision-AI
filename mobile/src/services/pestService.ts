@@ -1,4 +1,4 @@
-import { buildImageFormField, uploadFormDataWithFetch } from './api';
+import { buildImageFormField, uploadFormData } from './api';
 import { BoundingBox, PestDetectionResult } from '../types';
 
 interface BackendPestDetection {
@@ -148,7 +148,7 @@ function mapPestResponse(raw: any, imageUri: string): PestDetectionResult {
 export const pestService = {
   detectPests: async (imageUri: string): Promise<PestDetectionResult> => {
     try {
-      const resData = await uploadFormDataWithFetch<BackendPestResponse | PestDetectionResult>(
+      const resData = await uploadFormData<BackendPestResponse | PestDetectionResult>(
         '/pest/detect',
         () => {
           const formData = new FormData();
