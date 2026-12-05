@@ -124,8 +124,11 @@ export const diagnosisService = {
 
 function normalizeDetectedCrop(rawCrop: any, fallbackCrop: CropType): string {
   const s = String(rawCrop || '').trim().toLowerCase();
-  if (!s || ['unknown', 'crop', 'auto', 'plant', 'none'].includes(s)) {
-    return fallbackCrop === 'auto' ? 'tomato' : fallbackCrop;
+  if (
+    !s ||
+    ['unknown', 'crop', 'auto', 'plant', 'none', 'foliar', 'not determinable', 'not visible'].includes(s)
+  ) {
+    return fallbackCrop === 'auto' ? 'crop' : fallbackCrop;
   }
   if (s.includes('paddy') || s.includes('rice')) return 'rice';
   if (s.includes('corn') || s.includes('maize')) return 'maize';

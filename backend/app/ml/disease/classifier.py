@@ -354,9 +354,11 @@ class DiseaseClassifier:
         if start_time == 0.0:
             start_time = time.perf_counter()
 
-        # Normalize crop hint
-        crop_norm = (crop_hint or "Tomato").strip().lower()
-        if "potato" in crop_norm:
+        # Normalize crop hint (avoid hardcoding Tomato when user chose Auto / Unknown)
+        crop_norm = (crop_hint or "Unknown").strip().lower()
+        if "tomato" in crop_norm:
+            crop_name = "Tomato"
+        elif "potato" in crop_norm:
             crop_name = "Potato"
         elif "corn" in crop_norm or "maize" in crop_norm:
             crop_name = "Corn"
@@ -372,8 +374,10 @@ class DiseaseClassifier:
             crop_name = "Apple"
         elif "grape" in crop_norm:
             crop_name = "Grape"
+        elif crop_norm in {"unknown", "auto", "none", ""}:
+            crop_name = "Crop"
         else:
-            crop_name = "Tomato"
+            crop_name = crop_norm.title()
 
         # 1. Color space transformations
         hsv = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2HSV)

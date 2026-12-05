@@ -241,9 +241,10 @@ class NvidiaVisionService:
 Inspect the leaf in this photo carefully and produce an accurate, visually grounded differential diagnosis.
 
 CRITICAL RULES:
-1. Examine the visual evidence FIRST (lesion shape, color, rings, halos, powder, rust pustules, mosaic mottling, water-soaked margins, or healthy green lamina) BEFORE concluding the disease.
-2. Optional user crop hint: '{hint_clean}'. Visually verify the crop in the photo yourself; ignore the hint if the leaf clearly belongs to a different plant or 'Auto-detect from image'.
-3. NEVER repeat or default to any single disease name. Differentiate accurately based ONLY on what is visible:
+1. Examine leaf morphology FIRST (monocot parallel veins like Maize/Wheat/Rice vs. compound serrated leaflets like Tomato/Potato vs. broad/lobed leaves like Cotton/Grape/Soybean vs. smooth oval like Pepper/Apple/Citrus) BEFORE guessing any crop species.
+2. Examine lesion evidence carefully (shape, color, rings, halos, powder, rust pustules, mosaic mottling, water-soaked margins, or healthy green lamina) BEFORE naming the disease.
+3. Optional user crop hint: '{hint_clean}'. Use it only if consistent with the leaf morphology; NEVER default to Tomato unless Tomato morphology is clearly present.
+4. NEVER repeat or default to any single disease name. Differentiate accurately based ONLY on what is visible:
    - Concentric brown/black target rings + yellow halo -> Early Blight / Alternaria Leaf Spot
    - Numerous small round dark-bordered spots with pale/gray centers -> Septoria Leaf Spot
    - Tiny dark angular/greasy water-soaked lesions -> Bacterial Spot / Bacterial Blight
@@ -252,17 +253,17 @@ CRITICAL RULES:
    - Raised orange/rust-brown spore pustules -> Rust
    - Light/dark green mosaic mottling, curling, or yellowing without necrotic rings -> Viral Mosaic / Leaf Curl Virus
    - Clean, intact green foliage without spots, rot, or mildew -> Healthy Foliage (is_healthy: true, severity_level: "Healthy", diseased_area_percent: 0.0, healthy_area_percent: 100.0)
-4. Write all text descriptions (symptoms, organic_control, chemical_control, cultural_practices, safety_measures, dosage, urgency_window, focus_description) in {lang_label}. Keep JSON keys in English.
+5. Write all text descriptions (symptoms, organic_control, chemical_control, cultural_practices, safety_measures, dosage, urgency_window, focus_description) in {lang_label}. Keep JSON keys in English.
 
 Return ONLY valid JSON matching this schema (no markdown fences):
 {{
-  "visual_observations": "<Concise visual description of leaf color, spot shapes, halos, or clean foliage seen in this exact image>",
+  "visual_observations": "<Concise visual description of leaf shape/venation and spot shapes, halos, or clean foliage seen in this exact image>",
   "symptoms": [
     "<Observed visual symptom 1>",
     "<Observed visual symptom 2>",
     "<Observed visual symptom 3>"
   ],
-  "crop_type": "<Actual plant species visible, e.g. Tomato, Potato, Pepper, Maize, Rice, Cotton, Wheat, Grape, Apple, Soybean>",
+  "crop_type": "<Actual plant species visible (e.g. Maize, Rice, Wheat, Cotton, Potato, Pepper, Grape, Apple, Soybean, Mango, Tomato), or 'Unknown' if unclear>",
   "predicted_disease": "<Exact diagnosed disease name or 'Healthy Foliage'>",
   "pathogen": "<Causal pathogen scientific name/type or 'None' if healthy>",
   "is_healthy": <true or false>,
