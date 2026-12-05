@@ -285,8 +285,8 @@ export default function ReportsScreen() {
                     ]}
                   >
                     {hasPdf
-                      ? `PDF File Created • Ready to Save & Share (${confText})`
-                      : `PDF will be created automatically on Save or Share (${confText})`}
+                      ? `PDF Ready (with Leaf & Grad-CAM Photos) • ${confText}`
+                      : `Auto-builds PDF with Leaf & Grad-CAM Photos (${confText})`}
                   </Text>
                 </View>
 

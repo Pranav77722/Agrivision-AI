@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
 import { DiagnosisRecord, FarmReport, UserProfile } from '../types';
 import { firebaseAuthService, firebaseDbService } from '../services/firebase';
+import { useDiagnosisStore } from './diagnosisStore';
 import {
   reportPdfService,
   SaveToDeviceResult,
@@ -138,12 +139,21 @@ export const useReportStore = create<ReportState>((set, get) => ({
       generatedDate: new Date().toISOString(),
     };
 
-    const pdfUri = await reportPdfService.ensurePdfFile({
+    const ensured = await reportPdfService.ensurePdfFile({
       report: baseReport,
       diagnosis,
       user,
     });
-    const finalReport: FarmReport = { ...baseReport, pdfUri };
+    if (ensured.generatedHeatmapUri) {
+      await useDiagnosisStore
+        .getState()
+        .updateDiagnosisExplainability(
+          diagnosis.id,
+          ensured.generatedHeatmapUri,
+          ensured.generatedFocusDescription
+        );
+    }
+    const finalReport: FarmReport = { ...baseReport, pdfUri: ensured.pdfUri };
 
     const updatedList = mergeReports([finalReport], get().reports);
     set({ reports: updatedList });
@@ -155,7 +165,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
       console.warn('Firestore saveReport notice:', err);
     }
 
-    return { report: finalReport, pdfUri, createdNow: true };
+    return { report: finalReport, pdfUri: ensured.pdfUri, createdNow: true };
   },
 
   ensureReportPdf: async (report, diagnoses, user) => {
@@ -165,17 +175,26 @@ export const useReportStore = create<ReportState>((set, get) => ({
 
     const matchedDiagnosis =
       diagnoses.find((d) => d.id === report.diagnosisId) || null;
-    const pdfUri = await reportPdfService.ensurePdfFile({
+    const ensured = await reportPdfService.ensurePdfFile({
       report,
       diagnosis: matchedDiagnosis,
       user,
     });
+    if (ensured.generatedHeatmapUri && matchedDiagnosis) {
+      await useDiagnosisStore
+        .getState()
+        .updateDiagnosisExplainability(
+          matchedDiagnosis.id,
+          ensured.generatedHeatmapUri,
+          ensured.generatedFocusDescription
+        );
+    }
 
-    const updatedReport: FarmReport = { ...report, pdfUri };
+    const updatedReport: FarmReport = { ...report, pdfUri: ensured.pdfUri };
     const updatedList = mergeReports([updatedReport], get().reports);
     set({ reports: updatedList });
     await persistReports(updatedList);
-    return { report: updatedReport, pdfUri };
+    return { report: updatedReport, pdfUri: ensured.pdfUri };
   },
 
   shareDiagnosisPdf: async (diagnosis, user) => {
