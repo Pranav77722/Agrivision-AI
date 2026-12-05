@@ -147,45 +147,16 @@ function mapPestResponse(raw: any, imageUri: string): PestDetectionResult {
 
 export const pestService = {
   detectPests: async (imageUri: string): Promise<PestDetectionResult> => {
-    try {
-      const resData = await uploadFormData<BackendPestResponse | PestDetectionResult>(
-        '/pest/detect',
-        () => {
-          const formData = new FormData();
-          // @ts-ignore
-          formData.append('image', buildImageFormField(imageUri, 'pest'));
-          return formData;
-        },
-        { timeoutMs: 45000, maxAttempts: 2, preWake: true }
-      );
-      return mapPestResponse(resData, imageUri);
-    } catch {
-      return {
-        id: 'pest-' + Date.now(),
-        imageUri,
-        totalPests: 3,
-        species: 'Fall Armyworm (Spodoptera frugiperda)',
-        threatLevel: 'high',
-        boundingBoxes: [
-          { x: 30, y: 40, width: 35, height: 25, label: 'Fall Armyworm Larva', confidence: 0.94 },
-          { x: 60, y: 70, width: 25, height: 20, label: 'Armyworm Feeding Hole', confidence: 0.89 },
-          { x: 45, y: 20, width: 20, height: 18, label: 'Egg Mass', confidence: 0.81 },
-        ],
-        organicControl: [
-          'Handpick larvae during early morning hours in small holdings.',
-          'Spray Bacillus thuringiensis (Bt) kurstaki @ 2 g / L.',
-          'Install pheromone traps @ 5 per acre to monitor adult moth activity.',
-        ],
-        chemicalControl: [
-          'Emamectin Benzoate 5% SG @ 0.4 g / L of water.',
-          'Chlorantraniliprole 18.5% SC @ 0.4 ml / L directed into whorl.',
-        ],
-        biologicalControl: [
-          'Release egg parasitoid Trichogramma pretiosum @ 50,000 / acre.',
-          'Conserve predatory earwigs and ground beetles.',
-        ],
-        detectedAt: new Date().toISOString(),
-      };
-    }
+    const resData = await uploadFormData<BackendPestResponse | PestDetectionResult>(
+      '/pest/detect',
+      () => {
+        const formData = new FormData();
+        // @ts-ignore
+        formData.append('image', buildImageFormField(imageUri, 'pest'));
+        return formData;
+      },
+      { timeoutMs: 45000, maxAttempts: 2, preWake: true }
+    );
+    return mapPestResponse(resData, imageUri);
   },
 };

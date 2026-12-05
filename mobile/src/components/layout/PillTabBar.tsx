@@ -1,15 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
-  Text,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
-  Animated,
   Platform,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useTheme } from '../../hooks/useTheme';
+import { usePressScale } from '../../hooks/usePressScale';
 
 export interface PillTabBarProps {
   state: any;
@@ -25,21 +30,23 @@ export interface PillTabBarProps {
   };
 }
 
-const TAB_ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
+const TAB_ICONS: Record<
+  string,
+  { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }
+> = {
   index: { active: 'home', inactive: 'home-outline' },
-  diagnose: { active: 'scan-circle', inactive: 'scan-circle-outline' },
-  insights: { active: 'bar-chart', inactive: 'bar-chart-outline' },
+  diagnose: { active: 'scan', inactive: 'scan-outline' },
+  insights: { active: 'stats-chart', inactive: 'stats-chart-outline' },
   knowledge: { active: 'book', inactive: 'book-outline' },
   profile: { active: 'person', inactive: 'person-outline' },
 };
 
-// Clean, short 1-word tab labels per language to prevent any text clipping on mobile screens
 const TAB_LABELS: Record<'en' | 'mr' | 'hi', Record<string, string>> = {
   en: {
     index: 'Home',
-    diagnose: 'Diagnose',
+    diagnose: 'Scan',
     insights: 'Insights',
-    knowledge: 'Learn',
+    knowledge: 'Guides',
     profile: 'Profile',
   },
   mr: {
@@ -58,9 +65,90 @@ const TAB_LABELS: Record<'en' | 'mr' | 'hi', Record<string, string>> = {
   },
 };
 
+const TRACK_PADDING = 5;
+
+interface TabItemButtonProps {
+  label: string;
+  iconName: keyof typeof Ionicons.glyphMap;
+  isFocused: boolean;
+  activeColor: string;
+  inactiveColor: string;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+const TabItemButton: React.FC<TabItemButtonProps> = ({
+  label,
+  iconName,
+  isFocused,
+  activeColor,
+  inactiveColor,
+  onPress,
+  onLongPress,
+}) => {
+  const focusProgress = useSharedValue(isFocused ? 1 : 0);
+  const { animatedStyle: pressAnimStyle, onPressInHandler, onPressOutHandler } = usePressScale(0.9);
+
+  useEffect(() => {
+    focusProgress.value = withSpring(isFocused ? 1 : 0, {
+      damping: 18,
+      stiffness: 220,
+      mass: 0.75,
+    });
+  }, [isFocused, focusProgress]);
+
+  const iconAnimStyle = useAnimatedStyle(() => {
+    const scale = 1 + focusProgress.value * 0.1;
+    const translateY = focusProgress.value * -1.5;
+    return {
+      transform: [{ translateY }, { scale }],
+    };
+  });
+
+  const labelAnimStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(isFocused ? 1 : 0.85, { duration: 150 }),
+    transform: [{ translateY: focusProgress.value * -0.5 }],
+  }));
+
+  const itemColor = isFocused ? activeColor : inactiveColor;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={isFocused ? { selected: true } : {}}
+      accessibilityLabel={`${label}, tab`}
+      style={styles.tabItem}
+      onLongPress={onLongPress}
+      onPress={onPress}
+      onPressIn={onPressInHandler}
+      onPressOut={onPressOutHandler}
+    >
+      <Animated.View style={pressAnimStyle}>
+        <Animated.View style={iconAnimStyle}>
+          <Ionicons name={iconName} size={20} color={itemColor} />
+        </Animated.View>
+      </Animated.View>
+      <Animated.Text
+        adjustsFontSizeToFit
+        minimumFontScale={0.82}
+        numberOfLines={1}
+        style={[
+          styles.tabLabel,
+          {
+            color: itemColor,
+            fontWeight: isFocused ? '700' : '600',
+          },
+          labelAnimStyle,
+        ]}
+      >
+        {label}
+      </Animated.Text>
+    </Pressable>
+  );
+};
+
 export const PillTabBar: React.FC<PillTabBarProps> = ({
   state,
-  descriptors,
   emitter,
   navigateToTab,
   navigation,
@@ -68,35 +156,38 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
 }) => {
   const theme = useTheme();
   const { currentLanguage } = useLanguage();
-
   const [barWidth, setBarWidth] = useState(0);
-  const slideAnim = useRef(new Animated.Value(0)).current;
+  const pillTranslateX = useSharedValue(0);
 
   const routes = state?.routes || [];
   const numTabs = routes.length;
-  const paddingH = 6;
-  const tabWidth = barWidth > 0 && numTabs > 0 ? (barWidth - paddingH * 2) / numTabs : 0;
+  const tabWidth =
+    barWidth > 0 && numTabs > 0 ? (barWidth - TRACK_PADDING * 2) / numTabs : 0;
 
   useEffect(() => {
     if (tabWidth > 0 && state?.index !== undefined) {
-      Animated.spring(slideAnim, {
-        toValue: state.index * tabWidth,
-        tension: 72,
-        friction: 9,
-        useNativeDriver: true,
-      }).start();
+      pillTranslateX.value = withSpring(state.index * tabWidth, {
+        damping: 20,
+        stiffness: 210,
+        mass: 0.78,
+      });
     }
-  }, [state?.index, tabWidth]);
+  }, [state?.index, tabWidth, pillTranslateX]);
 
-  const langKey = (currentLanguage === 'mr' || currentLanguage === 'hi') ? currentLanguage : 'en';
+  const slidingPillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillTranslateX.value }],
+  }));
+
+  const langKey =
+    currentLanguage === 'mr' || currentLanguage === 'hi' ? currentLanguage : 'en';
 
   const getLabel = (route: any) => {
     return TAB_LABELS[langKey]?.[route.name] || route.name;
   };
 
   const bottomInset = Math.max(
-    Platform.OS === 'ios' ? 24 : 16,
-    (insets?.bottom || 0) + (Platform.OS === 'android' ? 8 : 4)
+    (insets?.bottom || 0) + (Platform.OS === 'android' ? 10 : 6),
+    14
   );
 
   return (
@@ -112,19 +203,23 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
       <View
         onLayout={(e) => {
           const w = e.nativeEvent.layout.width;
-          if (w > 0 && w !== barWidth) {
+          if (w > 0 && Math.abs(w - barWidth) > 0.5) {
             setBarWidth(w);
           }
         }}
         style={[
           styles.pillContainer,
           {
-            backgroundColor: theme.isDark ? '#0F172A' : '#FFFFFF',
-            borderColor: theme.isDark ? 'rgba(51, 65, 85, 0.8)' : 'rgba(226, 232, 240, 0.95)',
+            backgroundColor: theme.isDark
+              ? 'rgba(18, 32, 25, 0.96)'
+              : 'rgba(255, 255, 255, 0.97)',
+            borderColor: theme.isDark
+              ? 'rgba(74, 222, 128, 0.2)'
+              : 'rgba(27, 94, 32, 0.14)',
           },
         ]}
       >
-        {/* Sliding Pill Indicator */}
+        {/* Sliding Emerald Pill Indicator */}
         {tabWidth > 0 && (
           <Animated.View
             style={[
@@ -132,8 +227,8 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
               {
                 width: tabWidth,
                 backgroundColor: theme.colors.primary,
-                transform: [{ translateX: slideAnim }],
               },
+              slidingPillStyle,
             ]}
           />
         )}
@@ -141,7 +236,10 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
         {/* Tab Items */}
         {routes.map((route: any, index: number) => {
           const isFocused = state.index === index;
-          const iconPair = TAB_ICONS[route.name] || { active: 'ellipse', inactive: 'ellipse-outline' };
+          const iconPair = TAB_ICONS[route.name] || {
+            active: 'ellipse',
+            inactive: 'ellipse-outline',
+          };
           const iconName = isFocused ? iconPair.active : iconPair.inactive;
           const label = getLabel(route);
 
@@ -184,40 +282,17 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
             }
           };
 
-          const activeColor = '#FFFFFF';
-          const inactiveColor = theme.isDark ? '#94A3B8' : '#64748B';
-          const itemColor = isFocused ? activeColor : inactiveColor;
-
           return (
-            <TouchableOpacity
+            <TabItemButton
               key={route.key || route.name}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={`${label}, tab`}
-              activeOpacity={0.75}
-              style={styles.tabItem}
-              onPress={onPress}
+              activeColor="#FFFFFF"
+              iconName={iconName}
+              inactiveColor={theme.colors.tabIconDefault}
+              isFocused={isFocused}
+              label={label}
               onLongPress={onLongPress}
-            >
-              <Ionicons
-                name={iconName}
-                size={isFocused ? 21 : 19}
-                color={itemColor}
-                style={isFocused ? styles.activeIcon : undefined}
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.tabLabel,
-                  {
-                    color: itemColor,
-                    fontWeight: isFocused ? '700' : '500',
-                  },
-                ]}
-              >
-                {label}
-              </Text>
-            </TouchableOpacity>
+              onPress={onPress}
+            />
           );
         })}
       </View>
@@ -233,21 +308,21 @@ const styles = StyleSheet.create({
     zIndex: 999,
   },
   pillContainer: {
-    height: 66,
-    borderRadius: 33,
-    borderWidth: 1.5,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 6,
+    paddingHorizontal: TRACK_PADDING,
     ...Platform.select({
       ios: {
-        shadowColor: '#000000',
+        shadowColor: '#0E2914',
         shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.14,
-        shadowRadius: 18,
+        shadowOpacity: 0.16,
+        shadowRadius: 20,
       },
       android: {
-        elevation: 14,
+        elevation: 12,
       },
     }),
   },
@@ -255,17 +330,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 5,
     bottom: 5,
-    left: 6,
+    left: TRACK_PADDING,
     borderRadius: 27,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     ...Platform.select({
       ios: {
-        shadowColor: '#14532D',
+        shadowColor: '#1B5E20',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.35,
+        shadowOpacity: 0.32,
         shadowRadius: 8,
       },
       android: {
-        elevation: 6,
+        elevation: 5,
       },
     }),
   },
@@ -275,15 +352,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 2,
-    paddingVertical: 2,
+    paddingHorizontal: 2,
     gap: 2,
-  },
-  activeIcon: {
-    transform: [{ scale: 1.05 }],
   },
   tabLabel: {
     fontSize: 11,
-    letterSpacing: -0.2,
+    letterSpacing: -0.15,
   },
 });
 

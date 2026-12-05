@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ export default function SeverityScreen() {
   const { t } = useTranslation(['severity', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
 
   if (!currentDiagnosis) {
@@ -57,7 +59,13 @@ export default function SeverityScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Visual Segmentation Overview */}
         <View style={styles.imageCard}>
           <Image source={{ uri: currentDiagnosis.imageUri }} style={styles.leafImage} />

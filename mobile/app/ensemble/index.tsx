@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ export default function EnsembleScreen() {
   const { t } = useTranslation(['ensemble', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
 
   if (!currentDiagnosis) {
@@ -45,7 +47,13 @@ export default function EnsembleScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Consensus Decision Hero Card */}
         <Card
           subtitle={t('ensemble:votingStrategy')}

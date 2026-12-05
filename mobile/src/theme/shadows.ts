@@ -7,35 +7,35 @@ export interface ShadowStyle {
 }
 
 export const getShadows = (isDark: boolean): ShadowStyle => {
-  const shadowColor = isDark ? '#000000' : '#0F172A';
-  const shadowOpacity = isDark ? 0.4 : 0.08;
+  const shadowColor = isDark ? '#000000' : '#0E2914';
+  const shadowOpacity = isDark ? 0.42 : 0.08;
 
   if (Platform.OS === 'android') {
     return {
       sm: { elevation: 2 },
-      md: { elevation: 4 },
-      lg: { elevation: 8 },
+      md: { elevation: 5 },
+      lg: { elevation: 9 },
     };
   }
 
   return {
     sm: {
       shadowColor,
-      shadowOffset: { width: 0, height: 1 },
+      shadowOffset: { width: 0, height: 2 },
       shadowOpacity,
-      shadowRadius: 2,
+      shadowRadius: 4,
     },
     md: {
       shadowColor,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: shadowOpacity * 1.2,
-      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: shadowOpacity * 1.25,
+      shadowRadius: 8,
     },
     lg: {
       shadowColor,
-      shadowOffset: { width: 0, height: 4 },
+      shadowOffset: { width: 0, height: 8 },
       shadowOpacity: shadowOpacity * 1.5,
-      shadowRadius: 12,
+      shadowRadius: 16,
     },
   };
 };

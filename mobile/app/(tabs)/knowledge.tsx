@@ -116,8 +116,8 @@ export default function KnowledgeTabScreen() {
       </View>
 
       <Container
-        contentContainerStyle={styles.containerContent}
         refreshing={refreshing}
+        withTabBarOffset
         onRefresh={onRefresh}
       >
         {/* Search Bar */}

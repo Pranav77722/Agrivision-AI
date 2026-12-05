@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeArea } from '../../src/components/layout/SafeArea';
@@ -15,6 +16,7 @@ export default function ExplainabilityScreen() {
   const { t } = useTranslation(['explainability', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const [viewMode, setViewMode] = useState<'heatmap' | 'original'>('heatmap');
 
@@ -44,7 +46,13 @@ export default function ExplainabilityScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Toggle Mode Segmented Control */}
         <View
           style={[

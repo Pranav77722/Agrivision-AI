@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Container } from '../../src/components/layout/Container';
 import { Card } from '../../src/components/ui/Card';
-import { Button } from '../../src/components/ui/Button';
 import { DiagnosisCard } from '../../src/components/diagnosis/DiagnosisCard';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -83,28 +82,58 @@ export default function DiagnoseTabScreen() {
       </View>
 
       <Container
-        contentContainerStyle={styles.containerContent}
         refreshing={refreshing}
+        withTabBarOffset
         onRefresh={onRefresh}
       >
-        {/* Action Buttons: Camera & Gallery */}
-        <View style={styles.actionRow}>
-          <Button
-            icon={<Ionicons name="camera" size={20} color="#FFFFFF" />}
-            size="lg"
-            style={styles.actionBtn}
-            title={t('diagnosis:capturePhoto')}
-            variant="primary"
+        {/* Dual Side-by-Side Hero Capture Cards */}
+        <View style={styles.captureGrid}>
+          <TouchableOpacity
+            activeOpacity={0.88}
+            style={[
+              styles.captureTile,
+              {
+                backgroundColor: theme.colors.primary,
+                borderColor: theme.colors.primary,
+              },
+              theme.shadows.md,
+            ]}
             onPress={handleOpenCamera}
-          />
-          <Button
-            icon={<Ionicons name="images-outline" size={20} color={theme.colors.primary} />}
-            size="lg"
-            style={styles.actionBtn}
-            title={t('diagnosis:selectGallery')}
-            variant="outline"
+          >
+            <View style={styles.captureIconCirclePrimary}>
+              <Ionicons name="camera" size={26} color={theme.colors.primary} />
+            </View>
+            <Text style={styles.captureTitlePrimary}>{t('diagnosis:capturePhoto')}</Text>
+            <Text style={styles.captureSubPrimary}>Live camera leaf scan</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.88}
+            style={[
+              styles.captureTile,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+              theme.shadows.sm,
+            ]}
             onPress={handlePickGallery}
-          />
+          >
+            <View
+              style={[
+                styles.captureIconCircleOutline,
+                { backgroundColor: theme.colors.primaryLight },
+              ]}
+            >
+              <Ionicons name="images" size={26} color={theme.colors.primary} />
+            </View>
+            <Text style={[styles.captureTitleOutline, { color: theme.colors.textPrimary }]}>
+              {t('diagnosis:selectGallery')}
+            </Text>
+            <Text style={[styles.captureSubOutline, { color: theme.colors.textSecondary }]}>
+              Choose existing photo
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Crop Selector Horizontal Chips */}
@@ -144,7 +173,7 @@ export default function DiagnoseTabScreen() {
                     ]}
                   >
                     {t(`diagnosis:crops.${crop.id}` as any, {
-                      defaultValue: crop.id === 'auto' ? 'Auto Detect (AI)' : crop.id,
+                      defaultValue: crop.id === 'auto' ? 'Auto Detect (ML)' : crop.id,
                     })}
                   </Text>
                 </TouchableOpacity>
@@ -239,15 +268,53 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 18,
   },
-  containerContent: {
-    paddingBottom: 110,
-  },
-  actionRow: {
+  captureGrid: {
+    flexDirection: 'row',
     gap: 12,
-    marginVertical: 14,
+    marginBottom: 14,
   },
-  actionBtn: {
-    width: '100%',
+  captureTile: {
+    flex: 1,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 16,
+    alignItems: 'flex-start',
+    minHeight: 132,
+  },
+  captureIconCirclePrimary: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  captureTitlePrimary: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  captureSubPrimary: {
+    color: '#DCFCE7',
+    fontSize: 11.5,
+    marginTop: 3,
+  },
+  captureIconCircleOutline: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  captureTitleOutline: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  captureSubOutline: {
+    fontSize: 11.5,
+    marginTop: 3,
   },
   cropSection: {
     marginVertical: 10,

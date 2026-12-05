@@ -3,8 +3,13 @@ import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, Alert } fr
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Button } from '../../src/components/ui/Button';
+import {
+  LeafScanLaserOverlay,
+  MlStageStepper,
+} from '../../src/components/diagnosis/MlAnalyzingOverlay';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { diagnosisService } from '../../src/services/diagnosisService';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -29,6 +34,7 @@ export default function PreviewScreen() {
   const { t } = useTranslation(['diagnosis', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const capturedImageUri = useDiagnosisStore((s) => s.capturedImageUri);
   const selectedCrop = useDiagnosisStore((s) => s.selectedCrop);
   const setSelectedCrop = useDiagnosisStore((s) => s.setSelectedCrop);
@@ -110,9 +116,16 @@ export default function PreviewScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.imageCard}>
           <Image source={{ uri: imageToDisplay }} style={styles.previewImage} />
+          <LeafScanLaserOverlay height={300} visible={analyzing} />
         </View>
 
         {/* Selected Crop confirmation & toggle */}
@@ -147,7 +160,7 @@ export default function PreviewScreen() {
                     ]}
                   >
                     {t(`diagnosis:crops.${crop}` as any, {
-                      defaultValue: crop === 'auto' ? 'Auto Detect (AI)' : crop,
+                      defaultValue: crop === 'auto' ? 'Auto Detect (ML)' : crop,
                     })}
                   </Text>
                 </TouchableOpacity>
@@ -156,24 +169,7 @@ export default function PreviewScreen() {
           </ScrollView>
         </View>
 
-        {analyzing && (
-          <View
-            style={[
-              styles.analyzingCard,
-              { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
-            ]}
-          >
-            <Ionicons name="sync" size={24} color={theme.colors.primary} />
-            <View style={styles.analyzingTextCol}>
-              <Text style={[styles.analyzingTitle, { color: theme.colors.primary }]}>
-                {t('diagnosis:analyzing')}
-              </Text>
-              <Text style={[styles.analyzingSub, { color: theme.colors.textSecondary }]}>
-                {t('diagnosis:analyzingSubtitle')}
-              </Text>
-            </View>
-          </View>
-        )}
+        <MlStageStepper active={analyzing} />
 
         {validationError && (
           <View
@@ -196,10 +192,10 @@ export default function PreviewScreen() {
 
         <View style={styles.actions}>
           <Button
-            icon={<Ionicons name="sparkles" size={20} color="#FFFFFF" />}
+            icon={<Ionicons name="hardware-chip-outline" size={20} color="#FFFFFF" />}
             loading={analyzing}
             size="lg"
-            title={t('diagnosis:resultsTitle')}
+            title={analyzing ? 'ML Model Analyzing...' : 'Analyze with ML Model'}
             variant="primary"
             onPress={handleStartAnalysis}
           />
@@ -241,11 +237,12 @@ const styles = StyleSheet.create({
   },
   imageCard: {
     width: '100%',
-    height: 320,
+    height: 300,
     borderRadius: 20,
     overflow: 'hidden',
-    marginBottom: 20,
-    elevation: 3,
+    marginBottom: 18,
+    elevation: 4,
+    position: 'relative',
   },
   previewImage: {
     width: '100%',

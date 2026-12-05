@@ -4,7 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeArea } from '../../src/components/layout/SafeArea';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/ui/Button';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { pickImageFromGallery } from '../../src/utils/imageUtils';
@@ -12,6 +12,7 @@ import { pickImageFromGallery } from '../../src/utils/imageUtils';
 export default function CameraScreen() {
   const { t } = useTranslation(['diagnosis', 'common']);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [flash, setFlash] = useState<'off' | 'on'>('off');
@@ -24,9 +25,9 @@ export default function CameraScreen() {
 
   if (!permission.granted) {
     return (
-      <SafeArea style={styles.permissionContainer}>
+      <SafeAreaView style={styles.permissionContainer}>
         <View style={styles.permissionContent}>
-          <Ionicons name="camera-outline" size={64} color="#16A34A" />
+          <Ionicons name="camera-outline" size={64} color="#22C55E" />
           <Text style={styles.permissionTitle}>{t('diagnosis:cameraPermission')}</Text>
           <Button
             size="lg"
@@ -35,7 +36,7 @@ export default function CameraScreen() {
             onPress={requestPermission}
           />
         </View>
-      </SafeArea>
+      </SafeAreaView>
     );
   }
 
@@ -82,7 +83,7 @@ export default function CameraScreen() {
       />
 
       {/* Top Controls Overlay */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { top: Math.max(insets.top + 12, 40) }]}>
         <TouchableOpacity
           accessibilityRole="button"
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -127,7 +128,7 @@ export default function CameraScreen() {
       </View>
 
       {/* Bottom Shutter & Controls Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { bottom: Math.max(insets.bottom + 20, 32) }]}>
         <TouchableOpacity
           accessibilityRole="button"
           style={styles.sideButton}

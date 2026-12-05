@@ -3,11 +3,13 @@ import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, Alert } fr
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
+import { LeafScanLaserOverlay } from '../../src/components/diagnosis/MlAnalyzingOverlay';
 import { pestService } from '../../src/services/pestService';
 import { PestDetectionResult } from '../../src/types';
 import { pickImageFromGallery } from '../../src/utils/imageUtils';
@@ -17,7 +19,9 @@ export default function PestDetectionScreen() {
   const { t } = useTranslation(['pest', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(false);
+  const [pickedUri, setPickedUri] = useState<string | null>(null);
   const [showBoxes, setShowBoxes] = useState(true);
   const [result, setResult] = useState<PestDetectionResult | null>(null);
 
@@ -25,11 +29,16 @@ export default function PestDetectionScreen() {
     try {
       const picked = await pickImageFromGallery();
       if (!picked?.uri) return;
+      setPickedUri(picked.uri);
+      setResult(null);
       setLoading(true);
       const res = await pestService.detectPests(picked.uri);
       setResult(res);
-    } catch {
-      Alert.alert(t('common:error'), t('common:networkError'));
+    } catch (err: any) {
+      Alert.alert(
+        t('common:error'),
+        err?.response?.data?.detail || err?.message || t('common:networkError')
+      );
     } finally {
       setLoading(false);
     }
@@ -44,7 +53,13 @@ export default function PestDetectionScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Upload Action Card */}
         <Card style={styles.uploadCard}>
           <Ionicons name="bug" size={48} color={theme.colors.danger} />
@@ -55,11 +70,18 @@ export default function PestDetectionScreen() {
             icon={<Ionicons name="scan" size={20} color="#FFFFFF" />}
             loading={loading}
             size="lg"
-            title={t('pest:detectPests')}
+            title={loading ? 'ML Model Analyzing...' : t('pest:detectPests')}
             variant="primary"
             onPress={handleScanPest}
           />
         </Card>
+
+        {loading && pickedUri && (
+          <View style={[styles.imageWrapper, { marginBottom: 16 }]}>
+            <Image source={{ uri: pickedUri }} style={styles.detectedImage} />
+            <LeafScanLaserOverlay height={260} visible={loading} />
+          </View>
+        )}
 
         {result && (
           <View style={styles.resultsContainer}>

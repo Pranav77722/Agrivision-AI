@@ -61,7 +61,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({ diagnosis }) => {
         <View style={styles.confidenceSection}>
           <View style={styles.confidenceRow}>
             <Text style={[styles.confidenceLabel, { color: theme.colors.textSecondary }]}>
-              {t('confidence')}
+              {t('confidence', { defaultValue: 'ML Confidence' })}
             </Text>
             <Text style={[styles.confidenceValue, { color: theme.colors.primary }]}>
               {formatConfidence(confidencePercent)}

@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { assistantService } from '../../src/services/assistantService';
@@ -29,6 +30,7 @@ export default function AssistantScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { currentLanguage } = useLanguage();
+  const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList>(null);
 
   const [input, setInput] = useState('');
@@ -86,10 +88,19 @@ export default function AssistantScreen() {
     try {
       const response = await assistantService.sendMessage(query, currentLanguage);
       setMessages((prev) => [...prev, response]);
-      // Save AI response to Firebase
       firebaseDbService.saveChatMessage(response);
-    } catch (e) {
-      console.warn('Chat send error:', e);
+    } catch (e: any) {
+      const errReply: ChatMessage = {
+        id: createMessageId('err'),
+        sender: 'assistant',
+        text:
+          e?.response?.data?.detail ||
+          e?.message ||
+          'Could not reach advisor server. Please check internet and try again.',
+        timestamp: new Date().toISOString(),
+        status: 'error',
+      };
+      setMessages((prev) => [...prev, errReply]);
     } finally {
       setLoading(false);
     }
@@ -218,6 +229,7 @@ export default function AssistantScreen() {
             {
               backgroundColor: theme.colors.surface,
               borderTopColor: theme.colors.border,
+              paddingBottom: Math.max(insets.bottom + 8, 12),
             },
           ]}
         >

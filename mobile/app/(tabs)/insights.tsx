@@ -136,8 +136,8 @@ export default function InsightsScreen() {
       </View>
 
       <Container
-        contentContainerStyle={styles.containerContent}
         refreshing={refreshing}
+        withTabBarOffset
         onRefresh={onRefresh}
       >
         {analytics.total === 0 ? (
@@ -327,9 +327,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 4,
     lineHeight: 18,
-  },
-  containerContent: {
-    paddingBottom: 110,
   },
   emptyCard: {
     alignItems: 'center',

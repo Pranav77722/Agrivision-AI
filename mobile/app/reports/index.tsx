@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Share, Alert, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +21,7 @@ export default function ReportsScreen() {
   const { t } = useTranslation(['reports', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const history = useDiagnosisStore((s) => s.history);
@@ -98,7 +100,13 @@ export default function ReportsScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Button
           disabled={!activeDiagnosis}
           icon={<Ionicons name="add-circle-outline" size={20} color="#FFFFFF" />}

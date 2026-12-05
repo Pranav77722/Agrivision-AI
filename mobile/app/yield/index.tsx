@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { BarChart } from 'react-native-chart-kit';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
@@ -50,6 +51,7 @@ export default function YieldPredictionScreen() {
   const { t } = useTranslation(['yield', 'diagnosis', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [form, setForm] = useState<YieldPredictionInput>({
     crop: 'tomato',
@@ -68,8 +70,11 @@ export default function YieldPredictionScreen() {
     try {
       const res = await yieldService.predictYield(form);
       setResult(res);
-    } catch (err) {
-      console.warn('Yield prediction failed:', err);
+    } catch (err: any) {
+      Alert.alert(
+        t('common:error'),
+        err?.response?.data?.detail || err?.message || t('common:networkError')
+      );
     } finally {
       setLoading(false);
     }
@@ -96,7 +101,13 @@ export default function YieldPredictionScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Form Input Card */}
         <Card title={t('yield:title')} style={styles.formCard}>
           {/* Crop Selector */}

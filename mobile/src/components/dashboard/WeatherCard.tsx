@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
@@ -66,8 +66,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
       style={[
         styles.card,
         {
-          backgroundColor: theme.isDark ? '#142838' : '#ECFDF5',
-          borderColor: theme.isDark ? '#1E3A52' : '#A7F3D0',
+          backgroundColor: theme.isDark ? '#11251B' : '#EDF9EE',
+          borderColor: theme.isDark ? '#1F4431' : '#BCE8C2',
         },
       ]}
     >
@@ -108,7 +108,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
         </View>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: theme.isDark ? '#1E3A52' : '#D1FAE5' }]} />
+      <View style={[styles.divider, { backgroundColor: theme.isDark ? '#1F4431' : '#CDEFD1' }]} />
 
       <View style={styles.metricsRow}>
         <View style={styles.metricItem}>

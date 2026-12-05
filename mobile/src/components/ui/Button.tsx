@@ -1,19 +1,23 @@
 import React from 'react';
 import {
-  TouchableOpacity,
+  Pressable,
   Text,
   ActivityIndicator,
   StyleSheet,
   ViewStyle,
   TextStyle,
-  TouchableOpacityProps,
+  PressableProps,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '../../hooks/useTheme';
+import { usePressScale } from '../../hooks/usePressScale';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-interface ButtonProps extends TouchableOpacityProps {
+interface ButtonProps extends Omit<PressableProps, 'style'> {
   title: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -35,9 +39,16 @@ export const Button: React.FC<ButtonProps> = ({
   iconPosition = 'left',
   style,
   textStyle,
+  onPressIn,
+  onPressOut,
   ...rest
 }) => {
   const theme = useTheme();
+  const isInactive = disabled || loading;
+  const { animatedStyle, onPressInHandler, onPressOutHandler } = usePressScale(
+    0.97,
+    isInactive
+  );
 
   const getContainerStyles = (): ViewStyle => {
     let bg = theme.colors.primary;
@@ -56,41 +67,45 @@ export const Button: React.FC<ButtonProps> = ({
       bg = 'transparent';
     }
 
-    if (disabled || loading) {
+    if (isInactive) {
       bg = variant === 'outline' || variant === 'ghost' ? 'transparent' : theme.colors.border;
       borderColor = theme.colors.border;
     }
 
-    let paddingVertical: number = theme.spacing.md;
-    let paddingHorizontal: number = theme.spacing.lg;
+    let minHeight = 48;
+    let paddingVertical = 12;
+    let paddingHorizontal = 18;
 
     if (size === 'sm') {
-      paddingVertical = theme.spacing.sm;
-      paddingHorizontal = theme.spacing.md;
+      minHeight = 40;
+      paddingVertical = 8;
+      paddingHorizontal = 14;
     } else if (size === 'lg') {
-      paddingVertical = theme.spacing.base;
-      paddingHorizontal = theme.spacing.xl;
+      minHeight = 54;
+      paddingVertical = 14;
+      paddingHorizontal = 22;
     }
 
     return {
       backgroundColor: bg,
       borderColor,
       borderWidth,
+      minHeight,
       paddingVertical,
       paddingHorizontal,
-      borderRadius: theme.borderRadius.lg,
+      borderRadius: 14,
     };
   };
 
   const getTextColor = (): string => {
-    if (disabled || loading) {
+    if (isInactive) {
       return theme.colors.textMuted;
     }
     if (variant === 'outline' || variant === 'ghost') {
       return theme.colors.primary;
     }
     if (variant === 'secondary') {
-      return '#0F3A1E'; // High contrast dark green on bright green
+      return '#0B2914';
     }
     return '#FFFFFF';
   };
@@ -98,10 +113,23 @@ export const Button: React.FC<ButtonProps> = ({
   const textColor = getTextColor();
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      disabled={disabled || loading}
-      style={[styles.base, getContainerStyles(), style]}
+    <AnimatedPressable
+      disabled={isInactive}
+      style={[
+        styles.base,
+        getContainerStyles(),
+        variant === 'primary' && !isInactive ? theme.shadows.sm : undefined,
+        animatedStyle,
+        style,
+      ]}
+      onPressIn={(e) => {
+        onPressInHandler();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        onPressOutHandler();
+        onPressOut?.(e);
+      }}
       {...rest}
     >
       {loading ? (
@@ -110,13 +138,14 @@ export const Button: React.FC<ButtonProps> = ({
         <>
           {icon && iconPosition === 'left' && <>{icon}</>}
           <Text
+            numberOfLines={1}
             style={[
               styles.text,
               {
                 color: textColor,
-                fontSize: size === 'sm' ? theme.fontSize.sm : size === 'lg' ? theme.fontSize.lg : theme.fontSize.base,
-                marginLeft: icon && iconPosition === 'left' ? theme.spacing.sm : 0,
-                marginRight: icon && iconPosition === 'right' ? theme.spacing.sm : 0,
+                fontSize: size === 'sm' ? 13 : size === 'lg' ? 16 : 15,
+                marginLeft: icon && iconPosition === 'left' ? 8 : 0,
+                marginRight: icon && iconPosition === 'right' ? 8 : 0,
               },
               textStyle,
             ]}
@@ -126,7 +155,7 @@ export const Button: React.FC<ButtonProps> = ({
           {icon && iconPosition === 'right' && <>{icon}</>}
         </>
       )}
-    </TouchableOpacity>
+    </AnimatedPressable>
   );
 };
 
@@ -137,8 +166,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'center',
+    letterSpacing: -0.1,
   },
 });
 

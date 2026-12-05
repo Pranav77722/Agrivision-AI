@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ export default function DiagnosisDetailScreen() {
   const { t } = useTranslation(['diagnosis', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const history = useDiagnosisStore((s) => s.history);
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const deletingId = useDiagnosisStore((s) => s.deletingId);
@@ -96,7 +98,13 @@ export default function DiagnosisDetailScreen() {
         title={t('diagnosis:resultsTitle')}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <ResultCard diagnosis={diagnosis} />
 
         <View style={styles.buttonStack}>

@@ -1,5 +1,13 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Animated, StyleSheet, ViewStyle } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, ViewStyle } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 import { useTheme } from '../../hooks/useTheme';
 
 interface SkeletonLoaderProps {
@@ -12,30 +20,26 @@ interface SkeletonLoaderProps {
 export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
   width = '100%',
   height = 16,
-  borderRadius = 8,
+  borderRadius = 10,
   style,
 }) => {
   const theme = useTheme();
-  const opacityAnim = useRef(new Animated.Value(0.3)).current;
+  const opacity = useSharedValue(0.38);
 
   useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacityAnim, {
-          toValue: 0.8,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 0.3,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ])
+    opacity.value = withRepeat(
+      withSequence(
+        withTiming(0.85, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.38, { duration: 750, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      false
     );
-    pulse.start();
-    return () => pulse.stop();
-  }, [opacityAnim]);
+  }, [opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
   return (
     <Animated.View
@@ -45,9 +49,9 @@ export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
           width: width as any,
           height,
           borderRadius,
-          backgroundColor: theme.isDark ? '#334155' : '#E2E8F0',
-          opacity: opacityAnim,
+          backgroundColor: theme.isDark ? '#1D3327' : '#DCEBD8',
         },
+        animatedStyle,
         style,
       ]}
     />

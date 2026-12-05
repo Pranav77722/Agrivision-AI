@@ -7,12 +7,14 @@ import {
   RefreshControl,
   ScrollViewProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 
 interface ContainerProps extends ScrollViewProps {
   children: React.ReactNode;
   scrollable?: boolean;
   padding?: boolean;
+  withTabBarOffset?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   style?: ViewStyle;
@@ -23,6 +25,7 @@ export const Container: React.FC<ContainerProps> = ({
   children,
   scrollable = true,
   padding = true,
+  withTabBarOffset = false,
   refreshing = false,
   onRefresh,
   style,
@@ -30,8 +33,13 @@ export const Container: React.FC<ContainerProps> = ({
   ...rest
 }) => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
-  const containerPadding = padding ? theme.spacing.base : 0;
+  const horizontalPad = padding ? theme.spacing.base : 0;
+  const topPad = padding ? theme.spacing.base : 0;
+  const bottomPad = withTabBarOffset
+    ? Math.max(insets.bottom + 104, 114)
+    : Math.max(insets.bottom + 24, 32);
 
   if (!scrollable) {
     return (
@@ -40,7 +48,9 @@ export const Container: React.FC<ContainerProps> = ({
           styles.container,
           {
             backgroundColor: theme.colors.background,
-            padding: containerPadding,
+            paddingHorizontal: horizontalPad,
+            paddingTop: topPad,
+            paddingBottom: bottomPad,
           },
           style,
         ]}
@@ -54,7 +64,11 @@ export const Container: React.FC<ContainerProps> = ({
     <ScrollView
       contentContainerStyle={[
         styles.scrollContent,
-        { padding: containerPadding },
+        {
+          paddingHorizontal: horizontalPad,
+          paddingTop: topPad,
+          paddingBottom: bottomPad,
+        },
         contentContainerStyle,
       ]}
       refreshControl={

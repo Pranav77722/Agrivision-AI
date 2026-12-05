@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { ResultCard } from '../../src/components/diagnosis/ResultCard';
@@ -17,6 +18,7 @@ export default function DiagnosisResultsScreen() {
   const { t } = useTranslation(['diagnosis', 'common', 'recommendations']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const deletingId = useDiagnosisStore((s) => s.deletingId);
   const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
@@ -82,7 +84,13 @@ export default function DiagnosisResultsScreen() {
         onBack={() => router.replace('/(tabs)' as any)}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <ResultCard diagnosis={currentDiagnosis} />
 
         {/* Deep Dive Action Navigation Cards */}
@@ -105,7 +113,7 @@ export default function DiagnosisResultsScreen() {
 
           <Card
             subtitle={currentDiagnosis.ensemble.models.map((m) => m.modelName).join(' • ')}
-            title="Ensemble Model Consensus"
+            title="ML Model Consensus"
             style={styles.actionCard}
             onPress={() => router.push('/ensemble' as any)}
           >

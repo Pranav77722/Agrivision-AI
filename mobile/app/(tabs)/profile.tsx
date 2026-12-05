@@ -134,7 +134,7 @@ export default function ProfileTabScreen() {
         </Text>
       </View>
 
-      <Container contentContainerStyle={styles.containerContent}>
+      <Container withTabBarOffset>
         {/* User Card */}
         <Card style={styles.userCard}>
           <View style={styles.userRow}>

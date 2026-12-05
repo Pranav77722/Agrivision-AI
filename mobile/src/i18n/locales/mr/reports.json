@@ -11,9 +11,9 @@
   "farmLocation": "शेतीचे ठिकाण",
   "cropDiagnosed": "तपासलेले पीक",
   "conditionDetected": "आढळलेला रोग / स्थिती",
-  "confidenceScore": "AI अचूकता विश्वास",
+  "confidenceScore": "ML अचूकता विश्वास",
   "severityRating": "नुकसानीची तीव्रता",
   "actionPlanSummary": "उपाययोजना सारांश",
-  "officialDisclaimer": "हा अहवाल अॅग्रीव्हिजन AI+ च्या डीप लर्निंग मॉडेल्स आणि ICAR मार्गदर्शक तत्त्वांवर आधारित आहे.",
+  "officialDisclaimer": "हा अहवाल अॅग्रीव्हिजन ML मॉडेल्स आणि ICAR मार्गदर्शक तत्त्वांवर आधारित आहे.",
   "noReports": "अद्याप कोणताही अहवाल तयार केलेला नाही. नवीन अहवाल तयार करण्यासाठी पीक स्कॅन करा."
 }

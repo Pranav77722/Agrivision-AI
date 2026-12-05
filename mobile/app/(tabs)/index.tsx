@@ -9,6 +9,7 @@ import { WeatherCard } from '../../src/components/dashboard/WeatherCard';
 import { QuickActions } from '../../src/components/dashboard/QuickActions';
 import { StatsCard } from '../../src/components/dashboard/StatsCard';
 import { DiagnosisCard } from '../../src/components/diagnosis/DiagnosisCard';
+import { SkeletonLoader } from '../../src/components/ui/SkeletonLoader';
 import { Card } from '../../src/components/ui/Card';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
 import { weatherService, LiveWeatherData } from '../../src/services/weatherService';
@@ -140,28 +141,63 @@ export default function DashboardScreen() {
       </View>
 
       <Container
-        contentContainerStyle={styles.contentContainer}
         refreshing={refreshing}
+        withTabBarOffset
         onRefresh={onRefresh}
       >
+        {/* Hero ML Scan Banner */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={[
+            styles.heroBanner,
+            {
+              backgroundColor: theme.isDark ? '#14532D' : '#1B5E20',
+            },
+            theme.shadows.md,
+          ]}
+          onPress={() => router.push('/(tabs)/diagnose' as any)}
+        >
+          <View style={styles.heroBannerContent}>
+            <View style={styles.heroPill}>
+              <Ionicons name="hardware-chip-outline" size={12} color="#86EFAC" />
+              <Text style={styles.heroPillText}>133-CLASS ML PATHOLOGY</Text>
+            </View>
+            <Text style={styles.heroTitle}>Check Your Crop Health</Text>
+            <Text style={styles.heroSub}>
+              Snap a leaf or tuber for instant ML diagnosis, severity & organic/chemical care.
+            </Text>
+          </View>
+          <View style={styles.heroCameraBtn}>
+            <Ionicons name="camera" size={26} color="#1B5E20" />
+          </View>
+        </TouchableOpacity>
+
         {/* Weather Card with Live Open-Meteo & GPS Data */}
-        <WeatherCard
-          locationName={weatherData?.formattedLocation || deviceLocationName || 'Gunjalwadi, Sangamner'}
-          district={weatherData?.formattedLocation || deviceLocationName || 'Gunjalwadi, Sangamner'}
-          hierarchy={weatherData?.district ? `${weatherData.district}, Maharashtra` : 'Ahilyanagar, Maharashtra'}
-          temperature={weatherData?.temperature}
-          temperatureMax={weatherData?.temperatureMax}
-          temperatureMin={weatherData?.temperatureMin}
-          humidity={weatherData?.humidity}
-          windSpeed={weatherData?.windSpeed}
-          rainfall={weatherData?.rainfall}
-          condition={weatherData?.weatherCondition}
-          icon={weatherData?.weatherIcon}
-          isLiveGps={weatherData?.isLiveGps}
-          updatedAt={weatherData?.updatedAt}
-          sprayingNote={weatherData?.sprayingNote}
-          onRefresh={onRefresh}
-        />
+        {!weatherData ? (
+          <Card style={{ marginVertical: 8 }}>
+            <SkeletonLoader height={20} width="55%" style={{ marginBottom: 10 }} />
+            <SkeletonLoader height={42} width="100%" style={{ marginBottom: 10 }} />
+            <SkeletonLoader height={18} width="80%" />
+          </Card>
+        ) : (
+          <WeatherCard
+            condition={weatherData?.weatherCondition}
+            district={weatherData?.formattedLocation || deviceLocationName || 'Gunjalwadi, Sangamner'}
+            hierarchy={weatherData?.district ? `${weatherData.district}, Maharashtra` : 'Ahilyanagar, Maharashtra'}
+            humidity={weatherData?.humidity}
+            icon={weatherData?.weatherIcon}
+            isLiveGps={weatherData?.isLiveGps}
+            locationName={weatherData?.formattedLocation || deviceLocationName || 'Gunjalwadi, Sangamner'}
+            rainfall={weatherData?.rainfall}
+            sprayingNote={weatherData?.sprayingNote}
+            temperature={weatherData?.temperature}
+            temperatureMax={weatherData?.temperatureMax}
+            temperatureMin={weatherData?.temperatureMin}
+            updatedAt={weatherData?.updatedAt}
+            windSpeed={weatherData?.windSpeed}
+            onRefresh={onRefresh}
+          />
+        )}
 
         {/* Quick Actions Grid */}
         <QuickActions />
@@ -324,6 +360,55 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingBottom: 110,
+  },
+  heroBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 8,
+    gap: 12,
+  },
+  heroBannerContent: {
+    flex: 1,
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  heroPillText: {
+    color: '#BBF7D0',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  heroSub: {
+    color: '#DCFCE7',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 4,
+  },
+  heroCameraBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   seasonalCard: {
     marginVertical: 10,
