@@ -469,7 +469,18 @@ export const firebaseDbService = {
     if (!uid || !report?.id) return false;
     try {
       const docRef = doc(db, COLLECTIONS.REPORTS, report.id);
-      await setDoc(docRef, { ...report, userId: uid }, { merge: true });
+      const cleanPayload = {
+        id: report.id,
+        diagnosisId: report.diagnosisId,
+        farmerName: report.farmerName,
+        crop: report.crop,
+        disease: report.disease,
+        confidence: report.confidence,
+        severity: report.severity,
+        generatedDate: report.generatedDate,
+        userId: uid,
+      };
+      await setDoc(docRef, cleanPayload, { merge: true });
       return true;
     } catch (e) {
       console.warn('Firebase saveReport fallback:', e);

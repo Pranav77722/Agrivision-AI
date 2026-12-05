@@ -1,9 +1,11 @@
 {
   "title": "शेती सल्लागार अहवाल",
   "subtitle": "पीक विमा, बँक कर्ज किंवा कृषी तज्ञांसाठी अधिकृत PDF अहवाल मिळवा",
-  "generateReport": "नवीन अहवाल तयार करा",
+  "generateReport": "PDF अहवाल तयार करा",
   "downloadPdf": "PDF डाउनलोड करा",
-  "shareReport": "WhatsApp वर अहवाल पाठवा",
+  "saveToDevice": "PDF जतन करा",
+  "shareReport": "PDF पाठवा (WhatsApp व इतर अॅप्स)",
+  "sharePdfShort": "PDF पाठवा",
   "reportDetails": "अहवाल माहिती",
   "reportNumber": "अहवाल क्रमांक: #{{id}}",
   "generatedOn": "तयार केल्याची तारीख: {{date}}",

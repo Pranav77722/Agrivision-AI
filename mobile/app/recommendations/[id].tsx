@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,17 +19,26 @@ import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
+import { useAuthStore } from '../../src/store/authStore';
+import { useReportStore } from '../../src/store/reportStore';
 import { useTheme } from '../../src/hooks/useTheme';
 
 type RecTab = 'organic' | 'chemical' | 'cultural' | 'safety';
 
 export default function RecommendationsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(['recommendations', 'common']);
+  const { t } = useTranslation(['recommendations', 'reports', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const user = useAuthStore((s) => s.user);
   const history = useDiagnosisStore((s) => s.history);
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+  const shareDiagnosisPdf = useReportStore((s) => s.shareDiagnosisPdf);
+  const saveDiagnosisPdfToDevice = useReportStore(
+    (s) => s.saveDiagnosisPdfToDevice
+  );
+  const busyReportId = useReportStore((s) => s.busyId);
   const [activeTab, setActiveTab] = useState<RecTab>('organic');
 
   const diagnosis =
@@ -42,15 +60,21 @@ export default function RecommendationsScreen() {
   }
 
   const rec = diagnosis.recommendations;
+  const pdfBusy = busyReportId === diagnosis.id;
 
   const handleShare = async () => {
     try {
-      await Share.share({
-        title: `Agrivision AI+ Treatment: ${diagnosis.diseaseName}`,
-        message: `*Agrivision AI+ Treatment Plan*\nCrop: ${diagnosis.crop.toUpperCase()}\nCondition: ${diagnosis.diseaseName}\nDosage: ${rec.dosage}\nInterval: Every ${rec.intervalDays} days\nTiming: ${t('recommendations:morningOrEvening')}`,
-      });
-    } catch (e) {
-      console.warn('Share error:', e);
+      await shareDiagnosisPdf(diagnosis, user);
+    } catch (e: any) {
+      Alert.alert(t('common:error'), e?.message || 'Unable to create and share PDF.');
+    }
+  };
+
+  const handleSavePdf = async () => {
+    try {
+      await saveDiagnosisPdfToDevice(diagnosis, user);
+    } catch (e: any) {
+      Alert.alert(t('common:error'), e?.message || 'Unable to save PDF report.');
     }
   };
 
@@ -64,13 +88,38 @@ export default function RecommendationsScreen() {
   return (
     <SafeArea style={styles.safeArea}>
       <Header
+        rightElement={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Share PDF report"
+            disabled={pdfBusy}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={handleShare}
+          >
+            {pdfBusy ? (
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+            ) : (
+              <Ionicons
+                name="share-social-outline"
+                size={22}
+                color={theme.colors.primary}
+              />
+            )}
+          </TouchableOpacity>
+        }
         showBack
         subtitle={diagnosis.diseaseName}
         title={t('recommendations:title')}
         onBack={() => router.back()}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 28, 36) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Prescription Overview Card */}
         <Card
           subtitle={t('recommendations:subtitle')}
@@ -188,15 +237,29 @@ export default function RecommendationsScreen() {
           </Card>
         )}
 
-        {/* Share Action */}
-        <Button
-          icon={<Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />}
-          size="lg"
-          style={styles.shareBtn}
-          title={t('common:share')}
-          variant="primary"
-          onPress={handleShare}
-        />
+        {/* Share & Save PDF Actions */}
+        <View style={styles.pdfActionRow}>
+          <Button
+            icon={
+              <Ionicons name="download-outline" size={18} color={theme.colors.primary} />
+            }
+            loading={pdfBusy}
+            size="lg"
+            style={styles.pdfBtn}
+            title={t('reports:saveToDevice', { defaultValue: 'Save PDF' })}
+            variant="outline"
+            onPress={handleSavePdf}
+          />
+          <Button
+            icon={<Ionicons name="share-social-outline" size={18} color="#FFFFFF" />}
+            loading={pdfBusy}
+            size="lg"
+            style={styles.pdfBtn}
+            title={t('reports:sharePdfShort', { defaultValue: 'Share PDF' })}
+            variant="primary"
+            onPress={handleShare}
+          />
+        </View>
       </ScrollView>
     </SafeArea>
   );
@@ -258,8 +321,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     flex: 1,
   },
-  shareBtn: {
+  pdfActionRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginTop: 18,
+  },
+  pdfBtn: {
+    flex: 1,
   },
 });
 

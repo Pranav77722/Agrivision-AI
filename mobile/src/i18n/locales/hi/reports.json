@@ -1,9 +1,11 @@
 {
   "title": "कृषि परामर्श रिपोर्ट",
   "subtitle": "फसल बीमा, बैंक ऋण या कृषि विशेषज्ञों के लिए आधिकारिक PDF रिपोर्ट प्राप्त करें",
-  "generateReport": "नई रिपोर्ट बनाएं",
+  "generateReport": "PDF रिपोर्ट बनाएं",
   "downloadPdf": "PDF डाउनलोड करें",
-  "shareReport": "WhatsApp पर रिपोर्ट साझा करें",
+  "saveToDevice": "PDF सेव करें",
+  "shareReport": "PDF साझा करें (WhatsApp व सभी ऐप्स)",
+  "sharePdfShort": "PDF साझा करें",
   "reportDetails": "रिपोर्ट विवरण",
   "reportNumber": "रिपोर्ट आईडी: #{{id}}",
   "generatedOn": "जारी दिनांक: {{date}}",

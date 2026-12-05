@@ -1,9 +1,11 @@
 {
   "title": "Farm Advisory Reports",
   "subtitle": "Download official PDF diagnosis records for insurance, bank credit, or agronomist review",
-  "generateReport": "Generate New Report",
+  "generateReport": "Generate PDF Report",
   "downloadPdf": "Download PDF",
-  "shareReport": "Share Report via WhatsApp",
+  "saveToDevice": "Save PDF",
+  "shareReport": "Share PDF (WhatsApp & All Apps)",
+  "sharePdfShort": "Share PDF",
   "reportDetails": "Report Information",
   "reportNumber": "Report ID: #{{id}}",
   "generatedOn": "Generated On: {{date}}",

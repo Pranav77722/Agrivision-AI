@@ -18,14 +18,17 @@ import { ResultCard } from '../../src/components/diagnosis/ResultCard';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
+import { useAuthStore } from '../../src/store/authStore';
+import { useReportStore } from '../../src/store/reportStore';
 import { useTheme } from '../../src/hooks/useTheme';
 
 export default function DiagnosisDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(['diagnosis', 'common']);
+  const { t } = useTranslation(['diagnosis', 'common', 'reports']);
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const user = useAuthStore((s) => s.user);
   const history = useDiagnosisStore((s) => s.history);
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const isSyncing = useDiagnosisStore((s) => s.isSyncing);
@@ -34,6 +37,12 @@ export default function DiagnosisDetailScreen() {
   const setCurrentDiagnosis = useDiagnosisStore((s) => s.setCurrentDiagnosis);
   const syncFromFirebase = useDiagnosisStore((s) => s.syncFromFirebase);
   const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
+  const createOrReuseReport = useReportStore((s) => s.createOrReuseReport);
+  const shareDiagnosisPdf = useReportStore((s) => s.shareDiagnosisPdf);
+  const saveDiagnosisPdfToDevice = useReportStore(
+    (s) => s.saveDiagnosisPdfToDevice
+  );
+  const busyReportId = useReportStore((s) => s.busyId);
 
   const diagnosis =
     history.find((item) => item.id === id) ||
@@ -78,6 +87,33 @@ export default function DiagnosisDetailScreen() {
   }
 
   const isDeleting = deletingId === diagnosis.id;
+  const pdfBusy = busyReportId === diagnosis.id;
+
+  const handleSavePdf = async () => {
+    try {
+      await saveDiagnosisPdfToDevice(diagnosis, user);
+    } catch (err: any) {
+      Alert.alert(t('common:error'), err?.message || 'Unable to save PDF report.');
+    }
+  };
+
+  const handleSharePdf = async () => {
+    try {
+      await shareDiagnosisPdf(diagnosis, user);
+    } catch (err: any) {
+      Alert.alert(t('common:error'), err?.message || 'Unable to share PDF report.');
+    }
+  };
+
+  const handleOpenReport = async () => {
+    setCurrentDiagnosis(diagnosis);
+    try {
+      await createOrReuseReport(diagnosis, user);
+    } catch (err) {
+      console.warn('Auto PDF generation notice:', err);
+    }
+    router.push('/reports' as any);
+  };
 
   const handleOpenExplainability = () => {
     setCurrentDiagnosis(diagnosis);
@@ -115,14 +151,33 @@ export default function DiagnosisDetailScreen() {
     <SafeArea style={styles.safeArea}>
       <Header
         rightElement={
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={isDeleting}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            onPress={handleDelete}
-          >
-            <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Share PDF report"
+              disabled={pdfBusy}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={handleSharePdf}
+            >
+              {pdfBusy ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              ) : (
+                <Ionicons
+                  name="share-social-outline"
+                  size={22}
+                  color={theme.colors.primary}
+                />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isDeleting}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={handleDelete}
+            >
+              <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+            </TouchableOpacity>
+          </View>
         }
         showBack
         subtitle={diagnosis.diseaseName}
@@ -142,6 +197,29 @@ export default function DiagnosisDetailScreen() {
         />
 
         <View style={styles.buttonStack}>
+          <View style={styles.pdfActionRow}>
+            <Button
+              icon={
+                <Ionicons name="download-outline" size={18} color={theme.colors.primary} />
+              }
+              loading={pdfBusy}
+              size="md"
+              style={styles.pdfHalfBtn}
+              title={t('reports:saveToDevice', { defaultValue: 'Save PDF' })}
+              variant="outline"
+              onPress={handleSavePdf}
+            />
+            <Button
+              icon={<Ionicons name="share-social-outline" size={18} color="#FFFFFF" />}
+              loading={pdfBusy}
+              size="md"
+              style={styles.pdfHalfBtn}
+              title={t('reports:sharePdfShort', { defaultValue: 'Share PDF' })}
+              variant="primary"
+              onPress={handleSharePdf}
+            />
+          </View>
+
           <Button
             icon={<Ionicons name="color-filter-outline" size={20} color="#FFFFFF" />}
             size="lg"
@@ -160,13 +238,11 @@ export default function DiagnosisDetailScreen() {
 
           <Button
             icon={<Ionicons name="document-text-outline" size={20} color="#FFFFFF" />}
+            loading={pdfBusy}
             size="lg"
             title={t('diagnosis:generateReport')}
             variant="primary"
-            onPress={() => {
-              setCurrentDiagnosis(diagnosis);
-              router.push('/reports' as any);
-            }}
+            onPress={handleOpenReport}
           />
 
           <Button
@@ -205,5 +281,17 @@ const styles = StyleSheet.create({
   buttonStack: {
     marginTop: 18,
     gap: 12,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  pdfActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  pdfHalfBtn: {
+    flex: 1,
   },
 });
