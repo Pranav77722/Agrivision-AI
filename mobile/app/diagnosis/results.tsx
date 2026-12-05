@@ -8,19 +8,69 @@ import { Header } from '../../src/components/layout/Header';
 import { ResultCard } from '../../src/components/diagnosis/ResultCard';
 import { Card } from '../../src/components/ui/Card';
 import { Button } from '../../src/components/ui/Button';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { EmptyState } from '../../src/components/common/EmptyState';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
+import { firebaseDbService } from '../../src/services/firebase';
 import { useTheme } from '../../src/hooks/useTheme';
 
 export default function DiagnosisResultsScreen() {
   const { t } = useTranslation(['diagnosis', 'common', 'recommendations']);
   const theme = useTheme();
   const router = useRouter();
-  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis) || INITIAL_DEMO_DIAGNOSES[0];
-  const [saved, setSaved] = useState(false);
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+  const deletingId = useDiagnosisStore((s) => s.deletingId);
+  const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
 
-  const handleSaveToHistory = () => {
-    setSaved(true);
-    Alert.alert(t('common:success'), t('diagnosis:savedSuccessfully'));
+  const [saved, setSaved] = useState(true);
+  const [savingFirebase, setSavingFirebase] = useState(false);
+
+  if (!currentDiagnosis) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header
+          showBack
+          title={t('diagnosis:resultsTitle')}
+          onBack={() => router.replace('/(tabs)' as any)}
+        />
+        <EmptyState
+          actionTitle="Scan Leaf"
+          description="Capture or select a crop photo to view full AI diagnosis details."
+          icon="scan-outline"
+          title="No Active Diagnosis"
+          onAction={() => router.replace('/(tabs)/diagnose' as any)}
+        />
+      </SafeArea>
+    );
+  }
+
+  const handleSaveToFirebase = async () => {
+    setSavingFirebase(true);
+    const ok = await firebaseDbService.saveDiagnosis(currentDiagnosis);
+    setSavingFirebase(false);
+    if (ok) {
+      setSaved(true);
+      Alert.alert(t('common:success'), 'Diagnosis & cloud links synced to Firebase Firestore.');
+    } else {
+      Alert.alert(t('common:error'), 'Could not sync to Firebase right now. Saved locally on device.');
+    }
+  };
+
+  const handleDeleteResult = () => {
+    Alert.alert(
+      'Delete Diagnosis',
+      'Delete this diagnosis and its cloud images from Cloudinary and Firebase?',
+      [
+        { text: t('common:cancel'), style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await removeDiagnosis(currentDiagnosis.id, currentDiagnosis);
+            router.replace('/(tabs)' as any);
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -33,12 +83,10 @@ export default function DiagnosisResultsScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Main Result Card */}
         <ResultCard diagnosis={currentDiagnosis} />
 
         {/* Deep Dive Action Navigation Cards */}
         <View style={styles.deepDiveGrid}>
-          {/* Explainability Grad-CAM Button */}
           <Card
             subtitle="Grad-CAM heatmaps showing lesion hotspots"
             title={t('diagnosis:viewExplainability')}
@@ -55,7 +103,6 @@ export default function DiagnosisResultsScreen() {
             </View>
           </Card>
 
-          {/* Ensemble Voting Comparison */}
           <Card
             subtitle={currentDiagnosis.ensemble.models.map((m) => m.modelName).join(' • ')}
             title="Ensemble Model Consensus"
@@ -72,7 +119,6 @@ export default function DiagnosisResultsScreen() {
             </View>
           </Card>
 
-          {/* Severity & Damage Quantification */}
           <Card
             subtitle="Leaf damage percentage & urgency classification"
             title="Severity Estimation"
@@ -89,7 +135,6 @@ export default function DiagnosisResultsScreen() {
             </View>
           </Card>
 
-          {/* Full IPM Recommendations Detail */}
           <Card
             subtitle="Organic, chemical sprays, and dosage instructions"
             title={t('diagnosis:treatmentTitle')}
@@ -118,18 +163,27 @@ export default function DiagnosisResultsScreen() {
           />
 
           <Button
-            disabled={saved}
             icon={
               <Ionicons
-                name={saved ? 'checkmark-circle' : 'bookmark-outline'}
+                name={saved ? 'cloud-done-outline' : 'cloud-upload-outline'}
                 size={20}
-                color={saved ? theme.colors.textMuted : theme.colors.primary}
+                color={theme.colors.primary}
               />
             }
+            loading={savingFirebase}
             size="lg"
-            title={saved ? t('diagnosis:savedSuccessfully') : t('diagnosis:saveToHistory')}
+            title={saved ? 'Sync Again to Firebase' : t('diagnosis:saveToHistory')}
             variant="outline"
-            onPress={handleSaveToHistory}
+            onPress={handleSaveToFirebase}
+          />
+
+          <Button
+            icon={<Ionicons name="trash-outline" size={20} color="#FFFFFF" />}
+            loading={deletingId === currentDiagnosis.id}
+            size="lg"
+            title="Delete Scan (Cloudinary & Firebase)"
+            variant="danger"
+            onPress={handleDeleteResult}
           />
         </View>
       </ScrollView>

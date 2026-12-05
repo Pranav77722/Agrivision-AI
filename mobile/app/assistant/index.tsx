@@ -21,6 +21,9 @@ import { formatDate } from '../../src/utils/formatters';
 import { useTheme } from '../../src/hooks/useTheme';
 import { useLanguage } from '../../src/hooks/useLanguage';
 
+const createMessageId = (prefix: string): string =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
 export default function AssistantScreen() {
   const { t } = useTranslation(['assistant', 'common']);
   const theme = useTheme();
@@ -51,12 +54,23 @@ export default function AssistantScreen() {
     t('assistant:q4'),
   ];
 
+  useEffect(() => {
+    firebaseDbService.getChats(50).then((saved) => {
+      if (saved.length > 0) {
+        setMessages((prev) => {
+          const welcome = prev[0];
+          return welcome ? [welcome, ...saved.filter((m) => m.id !== welcome.id)] : saved;
+        });
+      }
+    });
+  }, []);
+
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend || input).trim();
     if (!query || loading) return;
 
     const userMsg: ChatMessage = {
-      id: 'user-' + Date.now(),
+      id: createMessageId('user'),
       sender: 'user',
       text: query,
       timestamp: new Date().toISOString(),

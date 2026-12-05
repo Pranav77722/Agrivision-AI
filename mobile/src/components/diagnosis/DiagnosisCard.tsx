@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { DiagnosisRecord } from '../../types';
@@ -10,14 +10,23 @@ import { formatDate, formatConfidence } from '../../utils/formatters';
 interface DiagnosisCardProps {
   item: DiagnosisRecord;
   onPress: () => void;
+  onDelete?: () => void;
+  deleting?: boolean;
 }
 
-export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({ item, onPress }) => {
+export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
+  item,
+  onPress,
+  onDelete,
+  deleting = false,
+}) => {
   const { t } = useTranslation('diagnosis');
   const theme = useTheme();
+  const sevClass = item.severity?.severityClass || (item.isHealthy ? 'healthy' : 'moderate');
 
   const getSeverityBadgeVariant = (sev: string) => {
     switch (sev) {
+      case 'healthy':
       case 'mild':
         return 'success';
       case 'moderate':
@@ -43,7 +52,13 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({ item, onPress }) =
       ]}
       onPress={onPress}
     >
-      <Image source={{ uri: item.imageUri }} style={styles.image} />
+      {item.imageUri ? (
+        <Image source={{ uri: item.imageUri }} style={styles.image} />
+      ) : (
+        <View style={[styles.image, styles.placeholderImg, { backgroundColor: theme.colors.primaryLight }]}>
+          <Ionicons name="leaf" size={28} color={theme.colors.primary} />
+        </View>
+      )}
 
       <View style={styles.content}>
         <View style={styles.topRow}>
@@ -54,8 +69,8 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({ item, onPress }) =
             {t(`crops.${item.crop}` as any, { defaultValue: item.crop }).toUpperCase()}
           </Text>
           <Badge
-            label={item.severity.severityClass.toUpperCase()}
-            variant={getSeverityBadgeVariant(item.severity.severityClass) as any}
+            label={sevClass.toUpperCase()}
+            variant={getSeverityBadgeVariant(sevClass) as any}
           />
         </View>
 
@@ -80,12 +95,32 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({ item, onPress }) =
         </View>
       </View>
 
-      <Ionicons
-        color={theme.colors.textMuted}
-        name="chevron-forward"
-        size={20}
-        style={styles.chevron}
-      />
+      {onDelete ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Delete diagnosis"
+          disabled={deleting}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={[styles.deleteBtn, { backgroundColor: theme.colors.dangerLight }]}
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onDelete();
+          }}
+        >
+          {deleting ? (
+            <ActivityIndicator size="small" color={theme.colors.danger} />
+          ) : (
+            <Ionicons name="trash-outline" size={18} color={theme.colors.danger} />
+          )}
+        </TouchableOpacity>
+      ) : (
+        <Ionicons
+          color={theme.colors.textMuted}
+          name="chevron-forward"
+          size={20}
+          style={styles.chevron}
+        />
+      )}
     </TouchableOpacity>
   );
 };
@@ -105,6 +140,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#E2E8F0',
   },
+  placeholderImg: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   content: {
     flex: 1,
     marginLeft: 12,
@@ -114,9 +153,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 4,
   },
   cropName: {
+    flex: 1,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -145,7 +186,15 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   chevron: {
-    marginLeft: 6,
+    marginLeft: 8,
+  },
+  deleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
   },
 });
 

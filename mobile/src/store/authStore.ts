@@ -6,6 +6,7 @@ import {
   firebaseDbService,
   isSyntheticPhoneEmail,
 } from '../services/firebase';
+import { useDiagnosisStore } from './diagnosisStore';
 
 interface AuthStoreState {
   user: UserProfile | null;
@@ -39,6 +40,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         [USER_KEY, JSON.stringify(user)],
       ]);
       set({ user, token, refreshToken, isAuthenticated: true, isLoading: false });
+      useDiagnosisStore.getState().initializeHistory(user.id).catch(() => {});
     } catch (error) {
       console.error('Failed to save auth state to AsyncStorage:', error);
     }
@@ -52,6 +54,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         [USER_KEY, JSON.stringify(user)],
       ]);
       set({ user, token, refreshToken, isAuthenticated: true, isLoading: false });
+      useDiagnosisStore.getState().initializeHistory(user.id).catch(() => {});
     } catch (error) {
       console.error('Failed to persist registration:', error);
     }
@@ -78,6 +81,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         console.warn('Firebase signOut notice:', fbErr);
       }
       await AsyncStorage.multiRemove([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]);
+      await useDiagnosisStore.getState().clearHistory();
       set({
         user: null,
         token: null,
@@ -153,11 +157,13 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
           isAuthenticated: true,
           isLoading: false,
         });
+        useDiagnosisStore.getState().initializeHistory(fbUser.uid).catch(() => {});
         return;
       }
 
       // If Firebase session is absent (signed out or fresh install), require explicit login/signup
       await AsyncStorage.multiRemove([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]);
+      await useDiagnosisStore.getState().clearHistory();
       set({
         token: null,
         refreshToken: null,

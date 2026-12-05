@@ -132,3 +132,25 @@ async def test_diagnosis_flow(client):
     assert report_res.status_code == 201
     rep_data = report_res.json()
     assert "report_url" in rep_data
+
+    # Extract Cloudinary public_id check & authenticated delete flow
+    from app.services.storage_service import CloudinaryStorageService
+
+    pid = CloudinaryStorageService.extract_public_id(
+        "https://res.cloudinary.com/dcy10jvpr/image/upload/v1796393648/Agrivision/crop-scans/sample123.jpg"
+    )
+    assert pid == "Agrivision/crop-scans/sample123"
+
+    login_res = await client.post(
+        "/api/v1/auth/login",
+        json={"phone": "9988776655", "password": "SecretPassword123"},
+    )
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    del_res = await client.post(
+        f"/api/v1/diagnosis/{diag_data['id']}/delete",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"image_url": diag_data.get("image_url"), "explainability_url": diag_data.get("explainability_url")},
+    )
+    assert del_res.status_code == 200
+    assert del_res.json()["success"] is True

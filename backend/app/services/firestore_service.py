@@ -126,3 +126,31 @@ class FirestoreService:
         except Exception as e:
             logger.error(f"Error fetching diagnoses from Firestore: {e}")
             return []
+
+    @classmethod
+    def get_diagnosis(cls, diag_id: str) -> Optional[Dict[str, Any]]:
+        """Retrieve a single diagnosis document from Firestore."""
+        db = cls.get_db()
+        if db is None or not diag_id:
+            return None
+        try:
+            snap = db.collection("diagnoses").document(str(diag_id)).get()
+            if snap.exists:
+                return snap.to_dict()
+        except Exception as e:
+            logger.warning(f"Error getting diagnosis {diag_id} from Firestore: {e}")
+        return None
+
+    @classmethod
+    def delete_diagnosis(cls, diag_id: str) -> bool:
+        """Delete a diagnosis document from Firestore collection 'diagnoses'."""
+        db = cls.get_db()
+        if db is None or not diag_id:
+            return False
+        try:
+            db.collection("diagnoses").document(str(diag_id)).delete()
+            logger.info(f"Deleted diagnosis {diag_id} from Firestore.")
+            return True
+        except Exception as e:
+            logger.error(f"Error deleting diagnosis {diag_id} from Firestore: {e}")
+            return False

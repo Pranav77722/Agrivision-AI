@@ -17,10 +17,12 @@ const CROP_SPECIES: { id: CropType; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'auto', icon: 'sparkles-outline' },
   { id: 'tomato', icon: 'nutrition-outline' },
   { id: 'potato', icon: 'globe-outline' },
-  { id: 'maize', icon: 'sunny-outline' },
-  { id: 'rice', icon: 'water-outline' },
-  { id: 'cotton', icon: 'cloud-outline' },
   { id: 'wheat', icon: 'leaf-outline' },
+  { id: 'rice', icon: 'water-outline' },
+  { id: 'maize', icon: 'sunny-outline' },
+  { id: 'cotton', icon: 'cloud-outline' },
+  { id: 'soybean', icon: 'flower-outline' },
+  { id: 'sugarcane', icon: 'analytics-outline' },
   { id: 'pepper', icon: 'flame-outline' },
   { id: 'apple', icon: 'basket-outline' },
   { id: 'grape', icon: 'wine-outline' },
@@ -34,6 +36,16 @@ export default function DiagnoseTabScreen() {
   const setSelectedCrop = useDiagnosisStore((s) => s.setSelectedCrop);
   const setCapturedImageUri = useDiagnosisStore((s) => s.setCapturedImageUri);
   const history = useDiagnosisStore((s) => s.history);
+  const deletingId = useDiagnosisStore((s) => s.deletingId);
+  const syncFromFirebase = useDiagnosisStore((s) => s.syncFromFirebase);
+  const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await syncFromFirebase();
+    setRefreshing(false);
+  };
 
   const handlePickGallery = async () => {
     try {
@@ -70,7 +82,11 @@ export default function DiagnoseTabScreen() {
         </Text>
       </View>
 
-      <Container contentContainerStyle={styles.containerContent}>
+      <Container
+        contentContainerStyle={styles.containerContent}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         {/* Action Buttons: Camera & Gallery */}
         <View style={styles.actionRow}>
           <Button
@@ -138,7 +154,11 @@ export default function DiagnoseTabScreen() {
         </View>
 
         {/* Photography Tips Card */}
-        <Card subtitle={t('diagnosis:tipsTitle')} title={t('diagnosis:tipsTitle')} style={styles.tipsCard}>
+        <Card
+          subtitle="Clear daylight close-ups give highest accuracy"
+          title={t('diagnosis:tipsTitle')}
+          style={styles.tipsCard}
+        >
           <View style={styles.tipItem}>
             <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />
             <Text style={[styles.tipText, { color: theme.colors.textSecondary }]}>
@@ -175,7 +195,22 @@ export default function DiagnoseTabScreen() {
             history.map((record) => (
               <DiagnosisCard
                 key={record.id}
+                deleting={deletingId === record.id}
                 item={record}
+                onDelete={() =>
+                  Alert.alert(
+                    'Delete Scan',
+                    `Delete "${record.diseaseName}" from Cloudinary and Firebase?`,
+                    [
+                      { text: t('common:cancel'), style: 'cancel' },
+                      {
+                        text: 'Delete',
+                        style: 'destructive',
+                        onPress: () => removeDiagnosis(record.id, record),
+                      },
+                    ]
+                  )
+                }
                 onPress={() => router.push(`/diagnosis/${record.id}` as any)}
               />
             ))

@@ -1,6 +1,6 @@
-import apiClient, { buildImageFormField, uploadFormData } from './api';
+import { apiClient, buildImageFormField, uploadFormData } from './api';
 import { CropType, DiagnosisRecord, IndividualModelPrediction, SeverityClass } from '../types';
-import firebaseDbService from './firebase';
+import { firebaseDbService, firebaseAuthService } from './firebase';
 import { useLanguageStore } from '../store/languageStore';
 
 export class NotAPlantError extends Error {
@@ -54,6 +54,7 @@ export const diagnosisService = {
   diagnoseCrop: async (imageUri: string, crop: CropType): Promise<DiagnosisRecord> => {
     let cloudImageUrl = imageUri;
     const language = useLanguageStore.getState().currentLanguage || 'en';
+    const fbUid = firebaseAuthService.getCurrentUser()?.uid;
 
     let record: DiagnosisRecord;
     try {
@@ -65,6 +66,9 @@ export const diagnosisService = {
           formData.append('image', buildImageFormField(imageUri));
           formData.append('crop_type', crop === 'auto' ? 'Unknown' : crop);
           formData.append('language', language);
+          if (fbUid) {
+            formData.append('firebase_uid', fbUid);
+          }
           return formData;
         },
         { timeoutMs: 95000, maxAttempts: 3, preWake: true }
@@ -119,6 +123,32 @@ export const diagnosisService = {
   getDiagnosisById: async (id: string): Promise<DiagnosisRecord> => {
     const response = await apiClient.get<DiagnosisRecord>(`/diagnosis/${id}`);
     return response.data;
+  },
+
+  deleteDiagnosis: async (
+    diagnosis: Pick<DiagnosisRecord, 'id' | 'imageUri' | 'explainability'>
+  ): Promise<{ backendDeleted: boolean; firestoreDeleted: boolean }> => {
+    let backendDeleted = false;
+    try {
+      const fbToken = await firebaseAuthService.getIdToken();
+      await apiClient.post(
+        `/diagnosis/${encodeURIComponent(diagnosis.id)}/delete`,
+        {
+          image_url: diagnosis.imageUri,
+          explainability_url: diagnosis.explainability?.heatmapUri,
+        },
+        {
+          timeout: 20000,
+          headers: fbToken ? { Authorization: `Bearer ${fbToken}` } : undefined,
+        }
+      );
+      backendDeleted = true;
+    } catch (err) {
+      console.warn('Backend/Cloudinary delete notice:', err);
+    }
+
+    const firestoreDeleted = await firebaseDbService.deleteDiagnosis(diagnosis.id);
+    return { backendDeleted, firestoreDeleted };
   },
 };
 

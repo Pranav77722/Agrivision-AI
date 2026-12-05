@@ -2,22 +2,38 @@ import React, { useState } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { ProgressBar } from '../../src/components/ui/ProgressBar';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { EmptyState } from '../../src/components/common/EmptyState';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
 
 export default function ExplainabilityScreen() {
   const { t } = useTranslation(['explainability', 'common']);
   const theme = useTheme();
   const router = useRouter();
-  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis) || INITIAL_DEMO_DIAGNOSES[0];
-  const explainability = currentDiagnosis.explainability;
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
   const [viewMode, setViewMode] = useState<'heatmap' | 'original'>('heatmap');
+
+  if (!currentDiagnosis) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header showBack title={t('explainability:title')} onBack={() => router.back()} />
+        <EmptyState
+          actionTitle="Scan Leaf"
+          description="Run a crop diagnosis first to view Grad-CAM lesion heatmaps."
+          icon="color-filter-outline"
+          title="No Active Scan"
+          onAction={() => router.replace('/(tabs)/diagnose' as any)}
+        />
+      </SafeArea>
+    );
+  }
+
+  const explainability = currentDiagnosis.explainability;
 
   return (
     <SafeArea style={styles.safeArea}>

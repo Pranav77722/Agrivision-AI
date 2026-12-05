@@ -9,14 +9,31 @@ import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { ProgressBar } from '../../src/components/ui/ProgressBar';
 import { Button } from '../../src/components/ui/Button';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { EmptyState } from '../../src/components/common/EmptyState';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
 
 export default function SeverityScreen() {
   const { t } = useTranslation(['severity', 'common']);
   const theme = useTheme();
   const router = useRouter();
-  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis) || INITIAL_DEMO_DIAGNOSES[0];
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+
+  if (!currentDiagnosis) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header showBack title={t('severity:title')} onBack={() => router.back()} />
+        <EmptyState
+          actionTitle="Scan Leaf"
+          description="Run a crop diagnosis first to quantify leaf lesion severity."
+          icon="pie-chart-outline"
+          title="No Active Scan"
+          onAction={() => router.replace('/(tabs)/diagnose' as any)}
+        />
+      </SafeArea>
+    );
+  }
+
   const severity = currentDiagnosis.severity;
 
   const getUrgencyColor = (sev: string) => {

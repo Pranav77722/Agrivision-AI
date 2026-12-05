@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,11 +22,18 @@ export default function DashboardScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const history = useDiagnosisStore((s) => s.history);
+  const deletingId = useDiagnosisStore((s) => s.deletingId);
+  const syncFromFirebase = useDiagnosisStore((s) => s.syncFromFirebase);
+  const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
   const [refreshing, setRefreshing] = useState(false);
   const [weatherData, setWeatherData] = useState<LiveWeatherData | null>(null);
   const [deviceLocationName, setDeviceLocationName] = useState<string>(user?.district || 'Pune');
 
   const farmerName = user?.fullName || 'Kisan';
+
+  React.useEffect(() => {
+    syncFromFirebase();
+  }, [syncFromFirebase]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -52,7 +59,10 @@ export default function DashboardScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      const data = await weatherService.fetchLiveWeather(undefined, undefined, user?.district);
+      const [data] = await Promise.all([
+        weatherService.fetchLiveWeather(undefined, undefined, user?.district),
+        syncFromFirebase(),
+      ]);
       setWeatherData(data);
       if (data.location) {
         setDeviceLocationName(data.location);
@@ -124,7 +134,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/reports' as any)}
           >
             <Ionicons name="notifications-outline" size={20} color={theme.colors.textPrimary} />
-            <View style={styles.notifDot} />
+            {criticalCount > 0 && <View style={styles.notifDot} />}
           </TouchableOpacity>
         </View>
       </View>
@@ -198,16 +208,45 @@ export default function DashboardScreen() {
 
         {history.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Ionicons name="leaf-outline" size={36} color={theme.colors.textMuted} />
+            <Ionicons name="leaf-outline" size={36} color={theme.colors.primary} />
             <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
               {t('dashboard:noDiagnosesYet')}
             </Text>
+            <TouchableOpacity
+              style={{
+                marginTop: 8,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: 12,
+                backgroundColor: theme.colors.primary,
+              }}
+              onPress={() => router.push('/(tabs)/diagnose' as any)}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                Scan First Crop Leaf
+              </Text>
+            </TouchableOpacity>
           </Card>
         ) : (
           history.slice(0, 3).map((item) => (
             <DiagnosisCard
               key={item.id}
+              deleting={deletingId === item.id}
               item={item}
+              onDelete={() =>
+                Alert.alert(
+                  'Delete Scan',
+                  `Delete "${item.diseaseName}" from Cloudinary and Firebase?`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Delete',
+                      style: 'destructive',
+                      onPress: () => removeDiagnosis(item.id, item),
+                    },
+                  ]
+                )
+              }
               onPress={() => router.push(`/diagnosis/${item.id}` as any)}
             />
           ))

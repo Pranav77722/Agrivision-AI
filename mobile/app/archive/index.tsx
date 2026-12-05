@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -11,16 +11,51 @@ import { DiagnosisCard } from '../../src/components/diagnosis/DiagnosisCard';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
+import { DiagnosisRecord } from '../../src/types';
 
 export default function ArchiveScreen() {
   const { t } = useTranslation(['archive', 'common']);
   const theme = useTheme();
   const router = useRouter();
   const history = useDiagnosisStore((s) => s.history);
+  const deletingId = useDiagnosisStore((s) => s.deletingId);
   const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
+  const syncFromFirebase = useDiagnosisStore((s) => s.syncFromFirebase);
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'infected' | 'resolved'>('all');
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    syncFromFirebase();
+  }, [syncFromFirebase]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await syncFromFirebase();
+    setRefreshing(false);
+  };
+
+  const confirmDelete = (item: DiagnosisRecord) => {
+    Alert.alert(
+      'Delete Scan Permanently',
+      `Remove "${item.diseaseName}" from local history, Firebase Firestore, and Cloudinary storage?`,
+      [
+        { text: t('common:cancel'), style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await removeDiagnosis(item.id, item);
+            } catch {
+              Alert.alert(t('common:error'), 'Failed to delete diagnosis completely.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const filteredHistory = useMemo(() => {
     return history.filter((item) => {
@@ -42,12 +77,18 @@ export default function ArchiveScreen() {
     <SafeArea style={styles.safeArea}>
       <Header
         showBack
-        subtitle={t('archive:subtitle')}
+        subtitle={`${history.length} scan${history.length === 1 ? '' : 's'} synced with Firebase`}
         title={t('archive:title')}
-        onBack={() => router.back()}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(tabs)' as any)
+        }
       />
 
-      <Container contentContainerStyle={styles.containerContent}>
+      <Container
+        contentContainerStyle={styles.containerContent}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+      >
         <Input
           containerStyle={styles.searchInput}
           leftIcon={<Ionicons name="search" size={20} color={theme.colors.textSecondary} />}
@@ -74,7 +115,7 @@ export default function ArchiveScreen() {
                 { color: filter === 'all' ? '#FFFFFF' : theme.colors.textPrimary },
               ]}
             >
-              {t('archive:filterAll')}
+              {t('archive:filterAll')} ({history.length})
             </Text>
           </TouchableOpacity>
 
@@ -121,15 +162,19 @@ export default function ArchiveScreen() {
 
         {filteredHistory.length === 0 ? (
           <EmptyState
+            actionTitle="Scan Leaf"
             description={t('archive:emptyArchiveDesc')}
             icon="archive-outline"
             title={t('archive:emptyArchiveTitle')}
+            onAction={() => router.push('/(tabs)/diagnose' as any)}
           />
         ) : (
           filteredHistory.map((item) => (
             <DiagnosisCard
               key={item.id}
+              deleting={deletingId === item.id}
               item={item}
+              onDelete={() => confirmDelete(item)}
               onPress={() => router.push(`/diagnosis/${item.id}` as any)}
             />
           ))
@@ -152,6 +197,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 14,
   },
@@ -166,4 +212,3 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
-

@@ -40,6 +40,7 @@ class DiagnosisService:
         image_bytes: bytes,
         filename: str,
         user_id: Optional[uuid.UUID] = None,
+        firebase_uid: Optional[str] = None,
         crop_type: Optional[str] = "Unknown",
         language: str = "en",
         cloud_image_url: Optional[str] = None
@@ -303,9 +304,10 @@ class DiagnosisService:
         try:
             from app.services.firestore_service import FirestoreService
 
+            owner_id = str(firebase_uid or diagnosis.user_id or "farmer_01")
             firestore_payload = {
                 "id": str(diagnosis.id),
-                "user_id": str(diagnosis.user_id) if diagnosis.user_id else "farmer_01",
+                "user_id": owner_id,
                 "image_url": uploaded_image_url,
                 "crop_type": detected_crop,
                 "predicted_disease": predicted_disease,
@@ -326,3 +328,77 @@ class DiagnosisService:
             logger.warning(f"Firestore sync skipped/timed out cleanly: {fe}")
 
         return diagnosis
+
+    async def delete_diagnosis_full(
+        self,
+        diag_id: str,
+        requester_sql_user_id: Optional[uuid.UUID] = None,
+        requester_firebase_uid: Optional[str] = None,
+        extra_image_url: Optional[str] = None,
+        extra_heatmap_url: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Delete a diagnosis record from Cloudinary, Firestore, and the SQL database."""
+        from app.services.firestore_service import FirestoreService
+
+        sql_diag = None
+        parsed_uuid: Optional[uuid.UUID] = None
+        try:
+            parsed_uuid = uuid.UUID(str(diag_id))
+        except ValueError:
+            parsed_uuid = None
+
+        if parsed_uuid:
+            sql_diag = await self.repo.get(parsed_uuid)
+
+        fs_doc = await asyncio.to_thread(FirestoreService.get_diagnosis, str(diag_id))
+
+        # Ownership enforcement when a protected record belongs to a specific user
+        if sql_diag and sql_diag.user_id is not None:
+            owns_sql = requester_sql_user_id is not None and str(sql_diag.user_id) == str(requester_sql_user_id)
+            owns_fs = bool(
+                fs_doc
+                and requester_firebase_uid
+                and str(fs_doc.get("userId") or "") == str(requester_firebase_uid)
+            )
+            if not (owns_sql or owns_fs):
+                raise PermissionError("You are not authorized to delete this diagnosis.")
+        elif fs_doc and fs_doc.get("userId") not in (None, "", "farmer_01"):
+            allowed_ids = {
+                str(x) for x in (requester_firebase_uid, requester_sql_user_id) if x
+            }
+            if str(fs_doc.get("userId")) not in allowed_ids:
+                raise PermissionError("You are not authorized to delete this diagnosis.")
+
+        # Gather all Cloudinary / local asset URLs to remove
+        candidate_urls = []
+        for url in (
+            sql_diag.image_url if sql_diag else None,
+            sql_diag.explainability_url if sql_diag else None,
+            fs_doc.get("imageUrl") if fs_doc else None,
+            fs_doc.get("explainabilityUrl") if fs_doc else None,
+            extra_image_url,
+            extra_heatmap_url,
+        ):
+            if url and isinstance(url, str) and url not in candidate_urls:
+                candidate_urls.append(url)
+
+        storage_results = []
+        if candidate_urls:
+            storage_results = list(
+                await asyncio.gather(
+                    *(self.storage.delete_file(u) for u in candidate_urls),
+                    return_exceptions=False,
+                )
+            )
+
+        firestore_deleted = await asyncio.to_thread(FirestoreService.delete_diagnosis, str(diag_id))
+        database_deleted = False
+        if sql_diag and parsed_uuid:
+            database_deleted = await self.repo.delete(parsed_uuid)
+
+        return {
+            "deleted_id": str(diag_id),
+            "cloudinary_deleted_count": sum(1 for r in storage_results if r),
+            "firestore_deleted": bool(firestore_deleted),
+            "database_deleted": bool(database_deleted),
+        }

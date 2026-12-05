@@ -8,7 +8,8 @@ import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { EmptyState } from '../../src/components/common/EmptyState';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
 
 type RecTab = 'organic' | 'chemical' | 'cultural' | 'safety';
@@ -19,13 +20,27 @@ export default function RecommendationsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const history = useDiagnosisStore((s) => s.history);
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+  const [activeTab, setActiveTab] = useState<RecTab>('organic');
 
   const diagnosis =
-    history.find((item) => item.id === id) ||
-    INITIAL_DEMO_DIAGNOSES.find((item) => item.id === id) ||
-    INITIAL_DEMO_DIAGNOSES[0];
+    history.find((item) => item.id === id) || currentDiagnosis || null;
 
-  const [activeTab, setActiveTab] = useState<RecTab>('organic');
+  if (!diagnosis) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header showBack title={t('recommendations:title', { defaultValue: 'Treatment Plan' })} />
+        <EmptyState
+          actionTitle="Scan Leaf"
+          description="Run a crop diagnosis to receive organic & chemical recommendations."
+          icon="medkit-outline"
+          title="No Treatment Plan Found"
+          onAction={() => router.replace('/(tabs)/diagnose' as any)}
+        />
+      </SafeArea>
+    );
+  }
+
   const rec = diagnosis.recommendations;
 
   const handleShare = async () => {

@@ -49,7 +49,18 @@ export default function KnowledgeTabScreen() {
   };
 
   useEffect(() => {
-    loadArticles();
+    let active = true;
+    knowledgeService
+      .getArticles(selectedCategory, '')
+      .then((data) => {
+        if (active) setArticles(data);
+      })
+      .catch(() => {
+        if (active) setArticles(REAL_KNOWLEDGE_ARTICLES);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedCategory]);
 
   const onRefresh = async () => {

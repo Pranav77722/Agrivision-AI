@@ -27,6 +27,11 @@ class StorageService(ABC):
         """Return local path to file if stored locally."""
         pass
 
+    @abstractmethod
+    async def delete_file(self, relative_or_url: str) -> bool:
+        """Delete stored file by URL or path."""
+        pass
+
 
 class LocalStorageService(StorageService):
     def __init__(self, base_dir: str = settings.STORAGE_LOCAL_DIR):
@@ -63,6 +68,17 @@ class LocalStorageService(StorageService):
         if target.exists():
             return target
         return None
+
+    async def delete_file(self, relative_or_url: str) -> bool:
+        try:
+            target = await self.get_file_path(relative_or_url)
+            if target and target.is_file():
+                target.unlink()
+                logger.info(f"Deleted local file: {target}")
+                return True
+        except Exception as exc:
+            logger.warning(f"Local file delete failed for {relative_or_url}: {exc}")
+        return False
 
 
 class SupabaseStorageService(StorageService):
@@ -109,6 +125,9 @@ class SupabaseStorageService(StorageService):
 
     async def get_file_path(self, relative_or_url: str) -> Optional[Path]:
         return await self.local_storage.get_file_path(relative_or_url)
+
+    async def delete_file(self, relative_or_url: str) -> bool:
+        return await self.local_storage.delete_file(relative_or_url)
 
 
 class CloudinaryStorageService(StorageService):
@@ -172,6 +191,65 @@ class CloudinaryStorageService(StorageService):
 
     async def get_file_path(self, relative_or_url: str) -> Optional[Path]:
         return await self.local_storage.get_file_path(relative_or_url)
+
+    @staticmethod
+    def extract_public_id(url_or_id: str) -> Optional[str]:
+        """Extract Cloudinary public_id (including folder) from a secure_url or relative ID."""
+        if not url_or_id:
+            return None
+        clean = url_or_id.split("?", 1)[0].strip()
+        if clean.startswith("/uploads/"):
+            return None
+        if "res.cloudinary.com" not in clean and not clean.startswith("http"):
+            return clean.rsplit(".", 1)[0].lstrip("/")
+
+        import re
+
+        match = re.search(r"/image/upload/(?:[^/]+/)*?(?:v\d+/)?(.+?)(?:\.[a-zA-Z0-9]+)?$", clean)
+        if not match:
+            return None
+        candidate = match.group(1).strip("/")
+        candidate = re.sub(r"^v\d+/", "", candidate)
+        return candidate or None
+
+    async def delete_file(self, relative_or_url: str) -> bool:
+        if not relative_or_url:
+            return False
+        if relative_or_url.startswith("/uploads/"):
+            return await self.local_storage.delete_file(relative_or_url)
+
+        public_id = self.extract_public_id(relative_or_url)
+        if not public_id or not self.cloud_name or not self.api_key or not self.api_secret:
+            return await self.local_storage.delete_file(relative_or_url)
+
+        try:
+            import hashlib
+            import time
+            import httpx
+
+            timestamp = int(time.time())
+            params_to_sign = f"public_id={public_id}&timestamp={timestamp}{self.api_secret}"
+            signature = hashlib.sha1(params_to_sign.encode("utf-8")).hexdigest()
+            destroy_url = f"https://api.cloudinary.com/v1_1/{self.cloud_name}/image/destroy"
+
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                res = await client.post(
+                    destroy_url,
+                    data={
+                        "public_id": public_id,
+                        "api_key": self.api_key,
+                        "timestamp": str(timestamp),
+                        "signature": signature,
+                    },
+                )
+                if res.status_code == 200:
+                    result_val = (res.json() or {}).get("result")
+                    logger.info(f"Cloudinary destroy '{public_id}' -> {result_val}")
+                    return result_val in ("ok", "not found")
+                logger.warning(f"Cloudinary destroy failed ({res.status_code}): {res.text}")
+        except Exception as exc:
+            logger.error(f"Cloudinary destroy exception for {public_id}: {exc}")
+        return False
 
 
 def get_storage_service() -> StorageService:

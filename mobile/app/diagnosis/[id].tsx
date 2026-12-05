@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,19 +8,24 @@ import { Header } from '../../src/components/layout/Header';
 import { ResultCard } from '../../src/components/diagnosis/ResultCard';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState } from '../../src/components/common/EmptyState';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
+import { useTheme } from '../../src/hooks/useTheme';
 
 export default function DiagnosisDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation(['diagnosis', 'common']);
+  const theme = useTheme();
   const router = useRouter();
   const history = useDiagnosisStore((s) => s.history);
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+  const deletingId = useDiagnosisStore((s) => s.deletingId);
   const setCurrentDiagnosis = useDiagnosisStore((s) => s.setCurrentDiagnosis);
+  const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
 
   const diagnosis =
     history.find((item) => item.id === id) ||
-    INITIAL_DEMO_DIAGNOSES.find((item) => item.id === id) ||
-    INITIAL_DEMO_DIAGNOSES[0];
+    (currentDiagnosis?.id === id ? currentDiagnosis : null) ||
+    null;
 
   if (!diagnosis) {
     return (
@@ -28,12 +33,18 @@ export default function DiagnosisDetailScreen() {
         <Header showBack title={t('diagnosis:resultsTitle')} />
         <EmptyState
           actionTitle={t('common:back')}
-          title={t('common:error')}
-          onAction={() => router.back()}
+          description="This diagnosis record is not available or has already been removed."
+          icon="leaf-outline"
+          title="Diagnosis Not Found"
+          onAction={() =>
+            router.canGoBack() ? router.back() : router.replace('/(tabs)' as any)
+          }
         />
       </SafeArea>
     );
   }
+
+  const isDeleting = deletingId === diagnosis.id;
 
   const handleOpenExplainability = () => {
     setCurrentDiagnosis(diagnosis);
@@ -45,9 +56,41 @@ export default function DiagnosisDetailScreen() {
     router.push(`/recommendations/${diagnosis.id}` as any);
   };
 
+  const handleDelete = () => {
+    Alert.alert(
+      'Delete Diagnosis',
+      'Delete this diagnosis from history, Firebase Firestore, and Cloudinary image storage?',
+      [
+        { text: t('common:cancel'), style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await removeDiagnosis(diagnosis.id, diagnosis);
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/archive' as any);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <SafeArea style={styles.safeArea}>
       <Header
+        rightElement={
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={isDeleting}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={handleDelete}
+          >
+            <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+          </TouchableOpacity>
+        }
         showBack
         subtitle={diagnosis.diseaseName}
         title={t('diagnosis:resultsTitle')}
@@ -78,7 +121,19 @@ export default function DiagnosisDetailScreen() {
             size="lg"
             title={t('diagnosis:generateReport')}
             variant="primary"
-            onPress={() => router.push('/reports' as any)}
+            onPress={() => {
+              setCurrentDiagnosis(diagnosis);
+              router.push('/reports' as any);
+            }}
+          />
+
+          <Button
+            icon={<Ionicons name="trash-outline" size={20} color="#FFFFFF" />}
+            loading={isDeleting}
+            size="lg"
+            title="Delete Scan (Cloudinary & Firebase)"
+            variant="danger"
+            onPress={handleDelete}
           />
         </View>
       </ScrollView>

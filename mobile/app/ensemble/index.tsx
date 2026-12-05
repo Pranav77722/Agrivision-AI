@@ -8,7 +8,8 @@ import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { ProgressBar } from '../../src/components/ui/ProgressBar';
-import { useDiagnosisStore, INITIAL_DEMO_DIAGNOSES } from '../../src/store/diagnosisStore';
+import { EmptyState } from '../../src/components/common/EmptyState';
+import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
 import { formatConfidence } from '../../src/utils/formatters';
 
@@ -16,7 +17,23 @@ export default function EnsembleScreen() {
   const { t } = useTranslation(['ensemble', 'common']);
   const theme = useTheme();
   const router = useRouter();
-  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis) || INITIAL_DEMO_DIAGNOSES[0];
+  const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+
+  if (!currentDiagnosis) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header showBack title={t('ensemble:title')} onBack={() => router.back()} />
+        <EmptyState
+          actionTitle="Scan Leaf"
+          description="Run a crop diagnosis first to inspect hybrid model consensus."
+          icon="git-network-outline"
+          title="No Active Scan"
+          onAction={() => router.replace('/(tabs)/diagnose' as any)}
+        />
+      </SafeArea>
+    );
+  }
+
   const ensemble = currentDiagnosis.ensemble;
 
   return (
