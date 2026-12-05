@@ -1,5 +1,13 @@
-import React from 'react';
-import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
+import React, { useEffect } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -20,14 +28,37 @@ export default function DiagnosisDetailScreen() {
   const insets = useSafeAreaInsets();
   const history = useDiagnosisStore((s) => s.history);
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
+  const isSyncing = useDiagnosisStore((s) => s.isSyncing);
+  const isLoading = useDiagnosisStore((s) => s.isLoading);
   const deletingId = useDiagnosisStore((s) => s.deletingId);
   const setCurrentDiagnosis = useDiagnosisStore((s) => s.setCurrentDiagnosis);
+  const syncFromFirebase = useDiagnosisStore((s) => s.syncFromFirebase);
   const removeDiagnosis = useDiagnosisStore((s) => s.removeDiagnosis);
 
   const diagnosis =
     history.find((item) => item.id === id) ||
     (currentDiagnosis?.id === id ? currentDiagnosis : null) ||
     null;
+
+  useEffect(() => {
+    if (!diagnosis && id) {
+      syncFromFirebase();
+    }
+  }, [diagnosis, id, syncFromFirebase]);
+
+  if (!diagnosis && (isSyncing || isLoading)) {
+    return (
+      <SafeArea style={styles.safeArea}>
+        <Header showBack title={t('diagnosis:resultsTitle')} />
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={[styles.loadingLabel, { color: theme.colors.textSecondary }]}>
+            Loading saved diagnosis & photos...
+          </Text>
+        </View>
+      </SafeArea>
+    );
+  }
 
   if (!diagnosis) {
     return (
@@ -105,7 +136,10 @@ export default function DiagnosisDetailScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <ResultCard diagnosis={diagnosis} />
+        <ResultCard
+          diagnosis={diagnosis}
+          onOpenExplainability={handleOpenExplainability}
+        />
 
         <View style={styles.buttonStack}>
           <Button
@@ -156,6 +190,17 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
+  },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+    padding: 24,
+  },
+  loadingLabel: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   buttonStack: {
     marginTop: 18,

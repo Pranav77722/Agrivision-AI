@@ -42,5 +42,14 @@
   "notAPlantTitle": "🌱 पौधा या पत्ती नहीं मिली",
   "notAPlantMessage": "अपलोड की गई फोटो में फसल की पत्ती या पौधा दिखाई नहीं दे रहा है। कृपया रोगग्रस्त पत्ती या पौधे की स्पष्ट फोटो लें।",
   "notAPlantDetectedObject": "पहचानी गई वस्तु",
-  "notAPlantFoliageWarning": "फोटो में पौधे की पत्ती का पर्याप्त भाग नहीं मिला।"
+  "notAPlantFoliageWarning": "फोटो में पौधे की पत्ती का पर्याप्त भाग नहीं मिला।",
+  "tapToZoom": "ज़ूम करने के लिए फोटो पर टैप करें",
+  "tapToZoomShort": "ज़ूम करें",
+  "leafPhoto": "पत्ती की फोटो",
+  "gradCamPhoto": "Grad-CAM",
+  "generateGradCam": "Grad-CAM हीटमैप फोटो बनाएं",
+  "generatingGradCam": "Grad-CAM हीटमैप बन रहा है...",
+  "pinchToZoomHint": "ज़ूम करने के लिए पिंच या डबल-टैप करें",
+  "imageUnavailable": "फसल की फोटो उपलब्ध नहीं है",
+  "imageLoadFailed": "सहेजी गई फोटो लोड नहीं हो सकी"
 }

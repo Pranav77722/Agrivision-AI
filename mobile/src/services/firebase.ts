@@ -36,6 +36,7 @@ import {
   FarmReport,
   SeverityClass,
 } from '../types';
+import { resolveMediaUri } from '../utils/imageUtils';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '',
@@ -135,15 +136,25 @@ function normalizeFirestoreDiagnosis(raw: any): DiagnosisRecord {
   );
   const rawConf = Number(raw.confidence ?? 85);
   const confidence = rawConf > 0 && rawConf <= 1 ? Math.round(rawConf * 1000) / 10 : rawConf;
-  const imageUri = String(raw.imageUri || raw.imageUrl || '');
-  const heatmapUri = String(
-    raw.explainability?.heatmapUri || raw.explainabilityUrl || imageUri
+  const imageUri = resolveMediaUri(
+    raw.imageUri || raw.imageUrl || raw.image_url || raw.explainability?.originalImageUri || ''
   );
+  const heatmapUri =
+    resolveMediaUri(
+      raw.explainability?.heatmapUri || raw.explainabilityUrl || raw.explainability_url || ''
+    ) || imageUri;
+  const originalImageUri =
+    resolveMediaUri(raw.explainability?.originalImageUri || imageUri) || imageUri;
   const sevObj = typeof raw.severity === 'object' && raw.severity !== null ? raw.severity : null;
   const sevClass = normalizeSeverity(sevObj?.severityClass ?? raw.severity, isHealthy);
   const diseasedPct = Number(
     sevObj?.diseasedAreaPercent ?? raw.severityPercentage ?? (isHealthy ? 0 : 25)
   );
+
+  const rawExplainability =
+    typeof raw.explainability === 'object' && raw.explainability !== null
+      ? raw.explainability
+      : null;
 
   const recObj = raw.recommendations || {};
   return {
@@ -174,15 +185,19 @@ function normalizeFirestoreDiagnosis(raw: any): DiagnosisRecord {
         },
       ],
     },
-    explainability: raw.explainability || {
+    explainability: {
       heatmapUri,
-      originalImageUri: imageUri,
-      focusDescription: isHealthy
-        ? 'Healthy plant structure with uniform foliage color.'
-        : 'Detected affected areas highlighted for visual verification.',
-      attentionRegions: [
-        { label: isHealthy ? 'Healthy Tissue' : 'Primary Lesion', score: 0.9 },
-      ],
+      originalImageUri,
+      focusDescription:
+        rawExplainability?.focusDescription ||
+        (isHealthy
+          ? 'Healthy plant structure with uniform foliage color.'
+          : 'Detected affected areas highlighted for visual verification.'),
+      attentionRegions:
+        Array.isArray(rawExplainability?.attentionRegions) &&
+        rawExplainability.attentionRegions.length > 0
+          ? rawExplainability.attentionRegions
+          : [{ label: isHealthy ? 'Healthy Tissue' : 'Primary Lesion', score: 0.9 }],
     },
     symptoms: Array.isArray(raw.symptoms)
       ? raw.symptoms

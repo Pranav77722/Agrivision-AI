@@ -42,5 +42,14 @@
   "notAPlantTitle": "🌱 वनस्पती किंवा पान आढळले नाही",
   "notAPlantMessage": "अपलोड केलेल्या फोटोमध्ये पिकाचे पान किंवा वनस्पती दिसत नाही. कृपया पिकाच्या बाधित पानाचा स्पष्ट आणि चांगल्या प्रकाशातील फोटो घ्या.",
   "notAPlantDetectedObject": "ओळखलेली वस्तू",
-  "notAPlantFoliageWarning": "फोटोमध्ये वनस्पतीचे पुरेसे पान आढळले नाही."
+  "notAPlantFoliageWarning": "फोटोमध्ये वनस्पतीचे पुरेसे पान आढळले नाही.",
+  "tapToZoom": "झूम करण्यासाठी फोटोवर टॅप करा",
+  "tapToZoomShort": "झूम करा",
+  "leafPhoto": "पानाचा फोटो",
+  "gradCamPhoto": "Grad-CAM",
+  "generateGradCam": "Grad-CAM हीटमॅप फोटो तयार करा",
+  "generatingGradCam": "Grad-CAM हीटमॅप तयार होत आहे...",
+  "pinchToZoomHint": "झूम करण्यासाठी पिंच किंवा डबल-टॅप करा",
+  "imageUnavailable": "पिकाचा फोटो उपलब्ध नाही",
+  "imageLoadFailed": "जतन केलेला फोटो लोड होऊ शकला नाही"
 }

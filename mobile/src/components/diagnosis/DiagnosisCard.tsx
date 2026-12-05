@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,6 +6,7 @@ import { DiagnosisRecord } from '../../types';
 import { useTheme } from '../../hooks/useTheme';
 import { Badge } from '../ui/Badge';
 import { formatDate, formatConfidence } from '../../utils/formatters';
+import { hasDistinctGradCam, resolveMediaUri } from '../../utils/imageUtils';
 
 interface DiagnosisCardProps {
   item: DiagnosisRecord;
@@ -22,7 +23,12 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
 }) => {
   const { t } = useTranslation('diagnosis');
   const theme = useTheme();
+  const [imageFailed, setImageFailed] = useState(false);
   const sevClass = item.severity?.severityClass || (item.isHealthy ? 'healthy' : 'moderate');
+  const thumbUri = resolveMediaUri(
+    item.imageUri || item.explainability?.originalImageUri || item.explainability?.heatmapUri
+  );
+  const hasHeatmap = hasDistinctGradCam(item);
 
   const getSeverityBadgeVariant = (sev: string) => {
     switch (sev) {
@@ -52,13 +58,24 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
       ]}
       onPress={onPress}
     >
-      {item.imageUri ? (
-        <Image source={{ uri: item.imageUri }} style={styles.image} />
-      ) : (
-        <View style={[styles.image, styles.placeholderImg, { backgroundColor: theme.colors.primaryLight }]}>
-          <Ionicons name="leaf" size={28} color={theme.colors.primary} />
-        </View>
-      )}
+      <View style={styles.thumbWrap}>
+        {thumbUri && !imageFailed ? (
+          <Image
+            source={{ uri: thumbUri }}
+            style={styles.image}
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <View style={[styles.image, styles.placeholderImg, { backgroundColor: theme.colors.primaryLight }]}>
+            <Ionicons name="leaf" size={28} color={theme.colors.primary} />
+          </View>
+        )}
+        {hasHeatmap && (
+          <View style={styles.gradCamMiniBadge}>
+            <Ionicons name="color-filter" size={11} color="#FFFFFF" />
+          </View>
+        )}
+      </View>
 
       <View style={styles.content}>
         <View style={styles.topRow}>
@@ -134,11 +151,27 @@ const styles = StyleSheet.create({
     padding: 12,
     marginVertical: 6,
   },
+  thumbWrap: {
+    position: 'relative',
+  },
   image: {
     width: 72,
     height: 72,
     borderRadius: 12,
     backgroundColor: '#E2E8F0',
+  },
+  gradCamMiniBadge: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(220, 38, 38, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
   },
   placeholderImg: {
     justifyContent: 'center',

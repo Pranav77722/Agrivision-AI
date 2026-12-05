@@ -1,24 +1,45 @@
 import React, { useState } from 'react';
-import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { ProgressBar } from '../../src/components/ui/ProgressBar';
 import { EmptyState } from '../../src/components/common/EmptyState';
+import {
+  ImageViewMode,
+  ZoomableImageModal,
+} from '../../src/components/diagnosis/ZoomableImageModal';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
+import { diagnosisService } from '../../src/services/diagnosisService';
 import { useTheme } from '../../src/hooks/useTheme';
+import { hasDistinctGradCam, resolveMediaUri } from '../../src/utils/imageUtils';
 
 export default function ExplainabilityScreen() {
-  const { t } = useTranslation(['explainability', 'common']);
+  const { t } = useTranslation(['explainability', 'diagnosis', 'common']);
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const currentDiagnosis = useDiagnosisStore((s) => s.currentDiagnosis);
-  const [viewMode, setViewMode] = useState<'heatmap' | 'original'>('heatmap');
+  const updateDiagnosisExplainability = useDiagnosisStore(
+    (s) => s.updateDiagnosisExplainability
+  );
+  const [viewMode, setViewMode] = useState<ImageViewMode>('heatmap');
+  const [zoomModalVisible, setZoomModalVisible] = useState(false);
+  const [generatingHeatmap, setGeneratingHeatmap] = useState(false);
 
   if (!currentDiagnosis) {
     return (
@@ -36,6 +57,42 @@ export default function ExplainabilityScreen() {
   }
 
   const explainability = currentDiagnosis.explainability;
+  const originalUri = resolveMediaUri(
+    explainability.originalImageUri || currentDiagnosis.imageUri
+  );
+  const heatmapUri = resolveMediaUri(explainability.heatmapUri) || originalUri;
+  const hasHeatmap = hasDistinctGradCam(currentDiagnosis);
+  const activeImageUri = viewMode === 'heatmap' ? heatmapUri : originalUri;
+
+  const handleGenerateGradCam = async (): Promise<string | null> => {
+    const sourceUri = originalUri || heatmapUri;
+    if (!sourceUri) {
+      Alert.alert(
+        'Photo Unavailable',
+        'Original crop image is missing so Grad-CAM cannot be computed.'
+      );
+      return null;
+    }
+    setGeneratingHeatmap(true);
+    try {
+      const generated = await diagnosisService.generateGradCamFromUri(sourceUri);
+      await updateDiagnosisExplainability(
+        currentDiagnosis.id,
+        generated.heatmapUri,
+        generated.focusDescription
+      );
+      setViewMode('heatmap');
+      return generated.heatmapUri;
+    } catch (err: any) {
+      Alert.alert(
+        'Grad-CAM Notice',
+        err?.message || 'Unable to generate Grad-CAM heatmap right now.'
+      );
+      return null;
+    } finally {
+      setGeneratingHeatmap(false);
+    }
+  };
 
   return (
     <SafeArea style={styles.safeArea}>
@@ -95,24 +152,67 @@ export default function ExplainabilityScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Heatmap Visual Display */}
-        <View style={styles.imageCard}>
+        {/* Generate Grad-CAM button if older scan lacks distinct heatmap */}
+        {!hasHeatmap && Boolean(originalUri) && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={generatingHeatmap}
+            style={[
+              styles.generateBanner,
+              {
+                backgroundColor: theme.colors.primaryLight,
+                borderColor: theme.colors.primary,
+              },
+            ]}
+            onPress={handleGenerateGradCam}
+          >
+            {generatingHeatmap ? (
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+            ) : (
+              <Ionicons name="color-filter" size={18} color={theme.colors.primary} />
+            )}
+            <Text style={[styles.generateBannerText, { color: theme.colors.primary }]}>
+              {generatingHeatmap
+                ? t('diagnosis:generatingGradCam', {
+                    defaultValue: 'Generating Grad-CAM Heatmap...',
+                  })
+                : t('diagnosis:generateGradCam', {
+                    defaultValue: 'Generate Grad-CAM Overlay Photo',
+                  })}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Tappable Heatmap / Original Visual Display */}
+        <TouchableOpacity
+          activeOpacity={0.92}
+          accessibilityRole="button"
+          accessibilityLabel={t('diagnosis:tapToZoom', {
+            defaultValue: 'Tap photo to zoom',
+          })}
+          style={[
+            styles.imageCard,
+            { backgroundColor: theme.isDark ? '#0B1710' : '#E7F0E4' },
+          ]}
+          onPress={() => setZoomModalVisible(true)}
+        >
           <Image
-            source={{
-              uri:
-                viewMode === 'heatmap'
-                  ? explainability.heatmapUri
-                  : explainability.originalImageUri,
-            }}
+            source={{ uri: activeImageUri }}
             style={styles.leafImage}
           />
-          {viewMode === 'heatmap' && (
-            <View style={styles.heatmapLegend}>
+          {viewMode === 'heatmap' && hasHeatmap && (
+            <View pointerEvents="none" style={styles.heatmapLegend}>
               <View style={[styles.legendBox, { backgroundColor: '#EF4444' }]} />
               <Text style={styles.legendText}>{t('explainability:redZone')}</Text>
             </View>
           )}
-        </View>
+          <View pointerEvents="none" style={styles.zoomHintPill}>
+            <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
+            <Text style={styles.zoomHintText}>
+              {t('diagnosis:tapToZoomShort', { defaultValue: 'Tap to Zoom' })}
+            </Text>
+          </View>
+        </TouchableOpacity>
 
         {/* Model Explanation Card */}
         <Card
@@ -174,6 +274,19 @@ export default function ExplainabilityScreen() {
           ))}
         </Card>
       </ScrollView>
+
+      <ZoomableImageModal
+        focusDescription={explainability.focusDescription}
+        hasDistinctHeatmap={hasHeatmap}
+        heatmapUri={heatmapUri}
+        initialMode={viewMode}
+        originalUri={originalUri}
+        subtitle={`${currentDiagnosis.crop.toUpperCase()} • Grad-CAM Explainability`}
+        title={currentDiagnosis.diseaseName}
+        visible={zoomModalVisible}
+        onClose={() => setZoomModalVisible(false)}
+        onGenerateGradCam={handleGenerateGradCam}
+      />
     </SafeArea>
   );
 }
@@ -210,6 +323,40 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 16,
     position: 'relative',
+  },
+  generateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  generateBannerText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  zoomHintPill: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    backgroundColor: 'rgba(10, 20, 15, 0.8)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  zoomHintText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   leafImage: {
     width: '100%',

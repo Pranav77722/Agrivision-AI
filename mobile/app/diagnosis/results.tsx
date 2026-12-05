@@ -91,7 +91,10 @@ export default function DiagnosisResultsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <ResultCard diagnosis={currentDiagnosis} />
+        <ResultCard
+          diagnosis={currentDiagnosis}
+          onOpenExplainability={() => router.push('/explainability' as any)}
+        />
 
         {/* Deep Dive Action Navigation Cards */}
         <View style={styles.deepDiveGrid}>

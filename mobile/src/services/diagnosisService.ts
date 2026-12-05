@@ -1,7 +1,9 @@
+import { File, Paths } from 'expo-file-system';
 import { apiClient, buildImageFormField, uploadFormData } from './api';
 import { CropType, DiagnosisRecord, IndividualModelPrediction, SeverityClass } from '../types';
 import { firebaseDbService, firebaseAuthService } from './firebase';
 import { useLanguageStore } from '../store/languageStore';
+import { resolveMediaUri } from '../utils/imageUtils';
 
 export class NotAPlantError extends Error {
   isNotAPlant = true;
@@ -150,6 +152,63 @@ export const diagnosisService = {
     const firestoreDeleted = await firebaseDbService.deleteDiagnosis(diagnosis.id);
     return { backendDeleted, firestoreDeleted };
   },
+
+  /**
+   * Generate a Grad-CAM heatmap on demand for an existing leaf photo URL or local URI.
+   */
+  generateGradCamFromUri: async (
+    imageUri: string
+  ): Promise<{ heatmapUri: string; focusDescription: string }> => {
+    const resolvedInput = resolveMediaUri(imageUri);
+    if (!resolvedInput) {
+      throw new Error('Original leaf image is unavailable to generate Grad-CAM.');
+    }
+
+    let uploadUri = resolvedInput;
+    let downloadedTempFile: File | null = null;
+
+    try {
+      if (/^https?:\/\//i.test(resolvedInput)) {
+        const tempTarget = new File(Paths.cache, `gradcam_src_${Date.now()}.jpg`);
+        downloadedTempFile = await File.downloadFileAsync(resolvedInput, tempTarget);
+        uploadUri = downloadedTempFile.uri;
+      }
+
+      const data = await uploadFormData<{
+        gradcam_image_url?: string;
+        focus_regions_description?: string;
+      }>(
+        '/explainability/gradcam',
+        () => {
+          const formData = new FormData();
+          // @ts-ignore: React Native FormData accepts { uri, name, type }
+          formData.append('image', buildImageFormField(uploadUri, 'gradcam_leaf'));
+          return formData;
+        },
+        { timeoutMs: 45000, maxAttempts: 2, preWake: true }
+      );
+
+      const resolvedHeatmap = resolveMediaUri(data?.gradcam_image_url);
+      if (!resolvedHeatmap) {
+        throw new Error('Grad-CAM heatmap image was not returned by server.');
+      }
+
+      return {
+        heatmapUri: resolvedHeatmap,
+        focusDescription:
+          data?.focus_regions_description ||
+          'Grad-CAM saliency highlights lesion margins and symptomatic tissue.',
+      };
+    } finally {
+      if (downloadedTempFile && downloadedTempFile.exists) {
+        try {
+          downloadedTempFile.delete();
+        } catch {
+          // ignore cache cleanup failure
+        }
+      }
+    }
+  },
 };
 
 function normalizeDetectedCrop(rawCrop: any, fallbackCrop: CropType): string {
@@ -229,10 +288,14 @@ function mapBackendToDiagnosisRecord(data: any, fallbackImageUrl: string, crop: 
     visionMeta?.pathogen ||
     (isHealthy ? 'None' : '');
 
+  const resolvedImageUri = resolveMediaUri(data.image_url || fallbackImageUrl);
+  const resolvedHeatmapUri =
+    resolveMediaUri(data.explainability_url || '') || resolvedImageUri;
+
   return {
     id: String(data.id || `diag_${Date.now()}`),
     crop: detectedCrop,
-    imageUri: data.image_url || fallbackImageUrl,
+    imageUri: resolvedImageUri,
     diseaseName: data.predicted_disease || 'Crop Disease',
     pathogen,
     isHealthy,
@@ -257,8 +320,8 @@ function mapBackendToDiagnosisRecord(data: any, fallbackImageUrl: string, crop: 
       models: backendModels,
     },
     explainability: {
-      heatmapUri: data.explainability_url || fallbackImageUrl,
-      originalImageUri: data.image_url || fallbackImageUrl,
+      heatmapUri: resolvedHeatmapUri,
+      originalImageUri: resolvedImageUri,
       focusDescription:
         visionMeta?.focus ||
         (isHealthy

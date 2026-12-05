@@ -42,5 +42,14 @@
   "notAPlantTitle": "🌱 No Plant or Leaf Detected",
   "notAPlantMessage": "The uploaded photo does not appear to be a crop leaf or plant. Please capture a clear, well-lit photo of an affected plant leaf or crop.",
   "notAPlantDetectedObject": "Detected object",
-  "notAPlantFoliageWarning": "Insufficient plant foliage was detected in the photo."
+  "notAPlantFoliageWarning": "Insufficient plant foliage was detected in the photo.",
+  "tapToZoom": "Tap leaf photo to zoom",
+  "tapToZoomShort": "Tap to Zoom",
+  "leafPhoto": "Leaf Photo",
+  "gradCamPhoto": "Grad-CAM",
+  "generateGradCam": "Generate Grad-CAM Overlay Photo",
+  "generatingGradCam": "Generating Grad-CAM Heatmap...",
+  "pinchToZoomHint": "Pinch or double-tap to zoom",
+  "imageUnavailable": "Crop image unavailable",
+  "imageLoadFailed": "Unable to load saved image"
 }

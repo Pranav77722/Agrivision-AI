@@ -17,6 +17,11 @@ interface DiagnosisState {
   setCapturedImageUri: (uri: string | null) => void;
   setCurrentDiagnosis: (diagnosis: DiagnosisRecord | null) => void;
   addDiagnosis: (diagnosis: DiagnosisRecord) => Promise<void>;
+  updateDiagnosisExplainability: (
+    id: string,
+    heatmapUri: string,
+    focusDescription?: string
+  ) => Promise<DiagnosisRecord | null>;
   removeDiagnosis: (id: string, record?: DiagnosisRecord) => Promise<void>;
   syncFromFirebase: () => Promise<void>;
   clearHistory: () => Promise<void>;
@@ -75,6 +80,43 @@ export const useDiagnosisStore = create<DiagnosisState>((set, get) => ({
     } catch (err) {
       console.warn('Failed to sync diagnosis to Firebase:', err);
     }
+  },
+
+  updateDiagnosisExplainability: async (id, heatmapUri, focusDescription) => {
+    const existing =
+      get().history.find((item) => item.id === id) ||
+      (get().currentDiagnosis?.id === id ? get().currentDiagnosis : null);
+    if (!existing || !heatmapUri) return null;
+
+    const updatedRecord: DiagnosisRecord = {
+      ...existing,
+      explainability: {
+        ...existing.explainability,
+        heatmapUri,
+        originalImageUri: existing.explainability?.originalImageUri || existing.imageUri,
+        focusDescription:
+          focusDescription || existing.explainability?.focusDescription || '',
+      },
+    };
+
+    const nextHistory = get().history.map((item) =>
+      item.id === id ? updatedRecord : item
+    );
+    const nextCurrent =
+      get().currentDiagnosis?.id === id ? updatedRecord : get().currentDiagnosis;
+
+    set({ history: nextHistory, currentDiagnosis: nextCurrent });
+    try {
+      await AsyncStorage.setItem(getStorageKey(), JSON.stringify(nextHistory));
+    } catch (err) {
+      console.warn('Failed to update diagnosis heatmap in storage:', err);
+    }
+    try {
+      await firebaseDbService.saveDiagnosis(updatedRecord);
+    } catch (err) {
+      console.warn('Failed to sync Grad-CAM heatmap to Firebase:', err);
+    }
+    return updatedRecord;
   },
 
   removeDiagnosis: async (id, record) => {
