@@ -45,22 +45,40 @@ NON_CROP_LABELS = frozenset({
     "none",
     "n/a",
     "na",
-    "not visible",
     "not_visible",
-    "unidentified",
-    "no plant",
-    "not clear",
+    "plant",
+    "leaf",
+    "foliage",
     "",
 })
+
+_NON_CROP_PHRASES = (
+    "not visible",
+    "not determinable",
+    "not identified",
+    "not clear",
+    "cannot determine",
+    "unable to",
+    "indeterminate",
+    "unidentified",
+    "no plant",
+    "no leaf",
+    "no foliage",
+)
+
+
+def _is_non_crop_label(val: str) -> bool:
+    lower = val.lower()
+    return lower in NON_CROP_LABELS or any(p in lower for p in _NON_CROP_PHRASES)
 
 
 def normalize_crop_name(raw_crop: str, fallback_crop: str = "") -> str:
     """Resolve non-species placeholder labels to a clean fallback or 'Crop'."""
     cleaned = str(raw_crop or "").strip()
-    if cleaned.lower() not in NON_CROP_LABELS:
+    if not _is_non_crop_label(cleaned):
         return cleaned.title()
     fb = str(fallback_crop or "").strip()
-    if fb and fb.lower() not in NON_CROP_LABELS:
+    if fb and not _is_non_crop_label(fb):
         return fb.title()
     return "Crop"
 
