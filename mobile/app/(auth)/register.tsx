@@ -78,8 +78,8 @@ export default function RegisterScreen() {
       });
       await registerToStore(response.accessToken, response.refreshToken, response.user);
       router.replace('/(tabs)');
-    } catch {
-      setErrorMsg(t('common:networkError'));
+    } catch (err: any) {
+      setErrorMsg(err?.message || err?.response?.data?.detail || t('common:networkError'));
     } finally {
       setLoading(false);
     }
@@ -99,7 +99,9 @@ export default function RegisterScreen() {
             accessibilityRole="button"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={styles.backBtn}
-            onPress={() => router.back()}
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace('/(auth)/welcome' as any)
+            }
           >
             <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
           </TouchableOpacity>
@@ -165,6 +167,7 @@ export default function RegisterScreen() {
                 <Input
                   autoCapitalize="none"
                   error={errors.email?.message}
+                  hint="Recommended for Firebase password recovery"
                   keyboardType="email-address"
                   label={t('onboarding:emailOptional')}
                   leftIcon={

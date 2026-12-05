@@ -132,10 +132,25 @@ export default function WelcomeScreen() {
       <View style={[styles.footer, { paddingHorizontal: theme.spacing.xl }]}>
         <Button
           size="lg"
-          title={activeIndex === slides.length - 1 ? t('onboarding:getStarted') : t('common:next')}
+          title={activeIndex === slides.length - 1 ? t('onboarding:registerButton') : t('common:next')}
           variant="primary"
-          onPress={handleNext}
+          onPress={() => {
+            if (activeIndex < slides.length - 1) {
+              handleNext();
+            } else {
+              router.push('/(auth)/register' as any);
+            }
+          }}
         />
+
+        {activeIndex < slides.length - 1 && (
+          <Button
+            size="lg"
+            title={t('onboarding:registerButton')}
+            variant="outline"
+            onPress={() => router.push('/(auth)/register' as any)}
+          />
+        )}
 
         <View style={styles.loginRow}>
           <Text style={[styles.accountPrompt, { color: theme.colors.textSecondary }]}>

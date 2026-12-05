@@ -9,6 +9,7 @@ import {
   TextInputProps,
   TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 
 interface InputProps extends TextInputProps {
@@ -97,6 +98,19 @@ export const Input: React.FC<InputProps> = ({
 
         {rightIcon ? (
           <View style={[styles.iconWrapper, { marginLeft: theme.spacing.sm }]}>{rightIcon}</View>
+        ) : secureTextEntry ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={[styles.iconWrapper, { marginLeft: theme.spacing.sm }]}
+            onPress={() => setIsPasswordVisible((v) => !v)}
+          >
+            <Ionicons
+              name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+          </TouchableOpacity>
         ) : null}
       </View>
 

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
+import { authService } from '../../src/services/authService';
 import { useTheme } from '../../src/hooks/useTheme';
 
 export default function ForgotPasswordScreen() {
@@ -14,18 +15,28 @@ export default function ForgotPasswordScreen() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSendCode = () => {
-    if (!identifier.trim()) {
-      Alert.alert(t('common:error'), t('common:requiredField'));
+  const handleSendReset = async () => {
+    const trimmed = identifier.trim();
+    if (!trimmed) {
+      setErrorMsg(t('common:requiredField'));
       return;
     }
+
     setLoading(true);
-    setTimeout(() => {
+    setErrorMsg(null);
+    setSentMessage(null);
+
+    try {
+      const result = await authService.sendPasswordReset(trimmed);
+      setSentMessage(result.message);
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common:networkError'));
+    } finally {
       setLoading(false);
-      setSent(true);
-    }, 1200);
+    }
   };
 
   return (
@@ -35,7 +46,9 @@ export default function ForgotPasswordScreen() {
           accessibilityRole="button"
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace('/(auth)/login' as any)
+          }
         >
           <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
@@ -48,15 +61,22 @@ export default function ForgotPasswordScreen() {
             {t('onboarding:forgotPasswordTitle')}
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            {t('onboarding:forgotPasswordSubtitle')}
+            Enter your registered email address to receive a Firebase password reset link.
           </Text>
         </View>
 
-        {sent ? (
+        {errorMsg && (
+          <View style={[styles.errorBox, { backgroundColor: theme.colors.dangerLight }]}>
+            <Ionicons name="alert-circle" size={18} color={theme.colors.danger} />
+            <Text style={[styles.errorText, { color: theme.colors.danger }]}>{errorMsg}</Text>
+          </View>
+        )}
+
+        {sentMessage ? (
           <View style={[styles.successBox, { backgroundColor: theme.colors.successLight }]}>
-            <Ionicons name="checkmark-circle" size={24} color={theme.colors.success} />
+            <Ionicons name="checkmark-circle" size={28} color={theme.colors.success} />
             <Text style={[styles.successText, { color: theme.colors.primary }]}>
-              {t('common:success')} - OTP Code sent!
+              {sentMessage}
             </Text>
             <Button
               size="md"
@@ -70,11 +90,12 @@ export default function ForgotPasswordScreen() {
           <View style={styles.form}>
             <Input
               autoCapitalize="none"
+              keyboardType="email-address"
               label={t('onboarding:phoneOrEmail')}
               leftIcon={
-                <Ionicons name="call-outline" size={20} color={theme.colors.textSecondary} />
+                <Ionicons name="mail-outline" size={20} color={theme.colors.textSecondary} />
               }
-              placeholder="+91 98765 43210"
+              placeholder="farmer@example.com or +91 98765 43210"
               value={identifier}
               onChangeText={setIdentifier}
             />
@@ -85,7 +106,7 @@ export default function ForgotPasswordScreen() {
               style={styles.submitBtn}
               title={t('onboarding:sendResetCode')}
               variant="primary"
-              onPress={handleSendCode}
+              onPress={handleSendReset}
             />
           </View>
         )}
@@ -126,6 +147,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 16,
+    gap: 8,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
   form: {
     width: '100%',
   },
@@ -139,9 +173,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   successText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     textAlign: 'center',
+    lineHeight: 20,
   },
   backToLogin: {
     marginTop: 8,

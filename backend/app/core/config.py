@@ -60,7 +60,9 @@ class Settings(BaseSettings):
 
     # Firebase Authentication & Admin
     FIREBASE_CREDENTIALS_PATH: str = ""
-    FIREBASE_PROJECT_ID: str = "agrivision-ai"
+    FIREBASE_CREDENTIALS_JSON: str = ""
+    FIREBASE_PROJECT_ID: str = "agrivision-4223d"
+    FIREBASE_WEB_API_KEY: str = ""
 
     # Local Storage Directory
     STORAGE_LOCAL_DIR: str = "./uploads"

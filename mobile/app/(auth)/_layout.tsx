@@ -1,9 +1,16 @@
 import React from 'react';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { useTheme } from '../../src/hooks/useTheme';
+import { useAuthStore } from '../../src/store/authStore';
 
 export default function AuthLayout() {
   const theme = useTheme();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isLoading = useAuthStore((s) => s.isLoading);
+
+  if (!isLoading && isAuthenticated) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   return (
     <Stack

@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserProfile } from '../types';
+import {
+  firebaseAuthService,
+  firebaseDbService,
+  isSyntheticPhoneEmail,
+} from '../services/firebase';
 
 interface AuthStoreState {
   user: UserProfile | null;
@@ -19,25 +24,12 @@ const TOKEN_KEY = '@agrivision_auth_token';
 const REFRESH_TOKEN_KEY = '@agrivision_refresh_token';
 const USER_KEY = '@agrivision_user_profile';
 
-const DEFAULT_DEMO_USER: UserProfile = {
-  id: 'farmer_01',
-  fullName: 'Pranav Khaire',
-  phoneNumber: '+91 98765 43210',
-  email: 'khairepranav124@gmail.com',
-  village: 'Gunjalwadi',
-  district: 'Sangamner, Ahilyanagar',
-  state: 'Maharashtra',
-  totalAcres: 5.0,
-  primaryCrops: ['tomato', 'wheat', 'soybean'],
-  createdAt: new Date().toISOString(),
-};
-
 export const useAuthStore = create<AuthStoreState>((set, get) => ({
-  user: DEFAULT_DEMO_USER,
-  token: 'mock_jwt_token_agrivision',
-  refreshToken: 'mock_refresh_token_agrivision',
-  isAuthenticated: true,
-  isLoading: false,
+  user: null,
+  token: null,
+  refreshToken: null,
+  isAuthenticated: false,
+  isLoading: true,
 
   login: async (token, refreshToken, user) => {
     try {
@@ -46,7 +38,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         [REFRESH_TOKEN_KEY, refreshToken],
         [USER_KEY, JSON.stringify(user)],
       ]);
-      set({ user, token, refreshToken, isAuthenticated: true });
+      set({ user, token, refreshToken, isAuthenticated: true, isLoading: false });
     } catch (error) {
       console.error('Failed to save auth state to AsyncStorage:', error);
     }
@@ -59,7 +51,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         [REFRESH_TOKEN_KEY, refreshToken],
         [USER_KEY, JSON.stringify(user)],
       ]);
-      set({ user, token, refreshToken, isAuthenticated: true });
+      set({ user, token, refreshToken, isAuthenticated: true, isLoading: false });
     } catch (error) {
       console.error('Failed to persist registration:', error);
     }
@@ -71,12 +63,28 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     const updated = { ...current, ...partialUser };
     await AsyncStorage.setItem(USER_KEY, JSON.stringify(updated));
     set({ user: updated });
+    try {
+      await firebaseDbService.saveUserProfile(updated);
+    } catch (e) {
+      console.warn('Firestore profile update notice:', e);
+    }
   },
 
   logout: async () => {
     try {
+      try {
+        await firebaseAuthService.logout();
+      } catch (fbErr) {
+        console.warn('Firebase signOut notice:', fbErr);
+      }
       await AsyncStorage.multiRemove([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]);
-      set({ user: null, token: null, refreshToken: null, isAuthenticated: false });
+      set({
+        user: null,
+        token: null,
+        refreshToken: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     } catch (error) {
       console.error('Failed to log out:', error);
     }
@@ -85,32 +93,87 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
   initializeAuth: async () => {
     set({ isLoading: true });
     try {
-      const items = await AsyncStorage.multiGet([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]);
-      const token = items[0][1];
-      const refreshToken = items[1][1];
-      const userStr = items[2][1];
+      const [fbUser, items] = await Promise.all([
+        firebaseAuthService.waitForAuthReady(2500),
+        AsyncStorage.multiGet([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]),
+      ]);
 
-      if (token && userStr) {
+      const storedToken = items[0][1];
+      const storedRefreshToken = items[1][1];
+      const storedUserStr = items[2][1];
+      const parsedStoredUser: UserProfile | null = storedUserStr
+        ? JSON.parse(storedUserStr)
+        : null;
+
+      if (fbUser) {
+        const firestoreProfile = await firebaseDbService.getUserProfile(fbUser.uid);
+        const freshToken = storedToken || (await firebaseAuthService.getIdToken()) || '';
+        const mergedUser: UserProfile = {
+          id: fbUser.uid,
+          fullName:
+            firestoreProfile?.fullName ||
+            parsedStoredUser?.fullName ||
+            fbUser.displayName ||
+            'Farmer',
+          phoneNumber:
+            firestoreProfile?.phoneNumber ||
+            parsedStoredUser?.phoneNumber ||
+            fbUser.phoneNumber ||
+            '',
+          email:
+            firestoreProfile?.email ||
+            parsedStoredUser?.email ||
+            (!isSyntheticPhoneEmail(fbUser.email) ? fbUser.email || '' : ''),
+          village: firestoreProfile?.village || parsedStoredUser?.village || 'Gunjalwadi',
+          district:
+            firestoreProfile?.district ||
+            parsedStoredUser?.district ||
+            'Sangamner, Ahilyanagar',
+          state: firestoreProfile?.state || parsedStoredUser?.state || 'Maharashtra',
+          totalAcres: firestoreProfile?.totalAcres || parsedStoredUser?.totalAcres || 5,
+          primaryCrops:
+            firestoreProfile?.primaryCrops ||
+            parsedStoredUser?.primaryCrops || ['Tomato', 'Wheat'],
+          createdAt:
+            firestoreProfile?.createdAt ||
+            parsedStoredUser?.createdAt ||
+            new Date().toISOString(),
+        };
+
+        await AsyncStorage.multiSet([
+          [TOKEN_KEY, freshToken],
+          [REFRESH_TOKEN_KEY, storedRefreshToken || fbUser.refreshToken || freshToken],
+          [USER_KEY, JSON.stringify(mergedUser)],
+        ]);
+
         set({
-          token,
-          refreshToken,
-          user: JSON.parse(userStr),
+          token: freshToken,
+          refreshToken: storedRefreshToken || fbUser.refreshToken || freshToken,
+          user: mergedUser,
           isAuthenticated: true,
           isLoading: false,
         });
-      } else {
-        // Fallback demo user for immediate seamless testing
-        set({
-          token: 'mock_jwt_token_agrivision',
-          refreshToken: 'mock_refresh_token_agrivision',
-          user: DEFAULT_DEMO_USER,
-          isAuthenticated: true,
-          isLoading: false,
-        });
+        return;
       }
+
+      // If Firebase session is absent (signed out or fresh install), require explicit login/signup
+      await AsyncStorage.multiRemove([TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]);
+      set({
+        token: null,
+        refreshToken: null,
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     } catch (error) {
       console.error('Error initializing auth:', error);
-      set({ isLoading: false });
+      set({
+        token: null,
+        refreshToken: null,
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     }
   },
 }));

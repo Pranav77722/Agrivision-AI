@@ -54,7 +54,9 @@ export default function LoginScreen() {
       await loginToStore(response.accessToken, response.refreshToken, response.user);
       router.replace('/(tabs)');
     } catch (err: any) {
-      setAuthError(err?.response?.data?.detail || t('common:networkError'));
+      setAuthError(
+        err?.message || err?.response?.data?.detail || t('common:networkError')
+      );
     } finally {
       setLoading(false);
     }
@@ -74,7 +76,9 @@ export default function LoginScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              onPress={() => router.back()}
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace('/(auth)/welcome' as any)
+              }
             >
               <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
             </TouchableOpacity>

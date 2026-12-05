@@ -81,10 +81,22 @@ class RefreshTokenRequest(BaseModel):
 
 class FirebaseLoginRequest(BaseModel):
     id_token: str
-    preferred_language: Optional[str] = "en"
-    village: Optional[str] = None
-    district: Optional[str] = "Pune"
+    full_name: Optional[str] = Field(default=None, alias="fullName")
+    phone: Optional[str] = Field(default=None, alias="phoneNumber")
+    email: Optional[str] = None
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+    preferred_language: Optional[str] = Field(default="en", alias="preferredLanguage")
+    village: Optional[str] = "Gunjalwadi"
+    district: Optional[str] = "Sangamner, Ahilyanagar"
     state: Optional[str] = "Maharashtra"
+    total_acres: Optional[float] = Field(default=5.0, alias="totalAcres")
+    primary_crops: Optional[List[str]] = Field(default=None, alias="primaryCrops")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class PasswordResetRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=120)
 
 
 class UserUpdate(BaseModel):
@@ -121,3 +133,5 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse
+    firebase_uid: Optional[str] = None
+    firebase_custom_token: Optional[str] = None

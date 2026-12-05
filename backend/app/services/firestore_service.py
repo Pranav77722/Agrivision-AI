@@ -1,10 +1,8 @@
-import os
 import logging
 from typing import Optional, Dict, Any, List
-from datetime import datetime
-import firebase_admin
-from firebase_admin import credentials, firestore
-from app.core.config import settings
+from datetime import datetime, timezone
+from firebase_admin import firestore
+from app.services.firebase_auth_service import FirebaseAuthService
 
 logger = logging.getLogger(__name__)
 
@@ -18,23 +16,12 @@ class FirestoreService:
             return cls._db
 
         try:
-            cred_path = settings.FIREBASE_CREDENTIALS_PATH
-            if not os.path.exists(cred_path):
-                # Try fallback root directory path
-                root_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "agrivision-4223d-firebase-adminsdk-fbsvc-8744bcabb3.json"))
-                if os.path.exists(root_path):
-                    cred_path = root_path
-
-            if os.path.exists(cred_path):
-                try:
-                    app = firebase_admin.get_app()
-                except ValueError:
-                    cred = credentials.Certificate(cred_path)
-                    app = firebase_admin.initialize_app(cred)
+            app = FirebaseAuthService.get_app()
+            if app is not None and FirebaseAuthService.has_admin_credentials():
                 cls._db = firestore.client(app=app)
                 logger.info("Firestore Admin Client successfully connected.")
             else:
-                logger.warning(f"Firebase credentials not found at {cred_path}. Firestore running in mock mode.")
+                logger.warning("Firebase Admin credentials not configured. Firestore Admin client unavailable.")
         except Exception as e:
             logger.error(f"Failed to initialize Firestore Client: {e}")
 
@@ -49,9 +36,15 @@ class FirestoreService:
             return False
 
         try:
-            user_id = str(user_data.get("id") or user_data.get("phone") or "farmer")
+            user_id = str(
+                user_data.get("firebase_uid")
+                or user_data.get("id")
+                or user_data.get("phone")
+                or "farmer"
+            )
             doc_ref = db.collection("users").document(user_id)
-            
+
+            now_iso = datetime.now(timezone.utc).isoformat()
             # Prepare clean serializable dict
             clean_data = {
                 "id": user_id,
@@ -59,15 +52,15 @@ class FirestoreService:
                 "phoneNumber": user_data.get("phone") or user_data.get("phoneNumber") or "",
                 "email": user_data.get("email") or "",
                 "village": user_data.get("village") or "Gunjalwadi",
-                "district": user_data.get("district") or "Ahilyanagar",
+                "district": user_data.get("district") or "Sangamner, Ahilyanagar",
                 "state": user_data.get("state") or "Maharashtra",
                 "totalAcres": float(user_data.get("total_acres") or user_data.get("totalAcres") or user_data.get("farm_area_hectares") or 5.0),
                 "primaryCrops": user_data.get("primary_crops") or user_data.get("primaryCrops") or ["tomato", "wheat"],
                 "preferredLanguage": user_data.get("preferred_language") or "en",
-                "updatedAt": datetime.utcnow().isoformat(),
+                "updatedAt": now_iso,
             }
             if "createdAt" not in user_data:
-                clean_data["createdAt"] = datetime.utcnow().isoformat()
+                clean_data["createdAt"] = now_iso
 
             doc_ref.set(clean_data, merge=True)
             logger.info(f"Saved farmer profile to Firestore: {user_id} ({clean_data['fullName']})")
@@ -85,8 +78,9 @@ class FirestoreService:
             return False
 
         try:
-            diag_id = str(diagnosis_data.get("id") or f"diag_{int(datetime.utcnow().timestamp())}")
+            diag_id = str(diagnosis_data.get("id") or f"diag_{int(datetime.now(timezone.utc).timestamp())}")
             doc_ref = db.collection("diagnoses").document(diag_id)
+            now_iso = datetime.now(timezone.utc).isoformat()
 
             record = {
                 "id": diag_id,
@@ -102,8 +96,8 @@ class FirestoreService:
                 "explainabilityUrl": diagnosis_data.get("explainability_url") or diagnosis_data.get("explainabilityUrl") or "",
                 "modelVersion": diagnosis_data.get("model_version") or diagnosis_data.get("modelVersion") or "1.0.0",
                 "status": diagnosis_data.get("status") or "completed",
-                "createdAt": diagnosis_data.get("created_at") or diagnosis_data.get("createdAt") or datetime.utcnow().isoformat(),
-                "updatedAt": datetime.utcnow().isoformat(),
+                "createdAt": diagnosis_data.get("created_at") or diagnosis_data.get("createdAt") or now_iso,
+                "updatedAt": now_iso,
             }
 
             doc_ref.set(record, merge=True)

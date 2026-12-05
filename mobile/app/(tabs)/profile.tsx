@@ -61,13 +61,18 @@ export default function ProfileTabScreen() {
             <Avatar name={user?.fullName || 'Kisan'} size={60} />
             <View style={styles.userInfo}>
               <Text style={[styles.userName, { color: theme.colors.textPrimary }]}>
-                {user?.fullName || 'Ramesh Patil'}
+                {user?.fullName || 'Kisan'}
               </Text>
               <Text style={[styles.userPhone, { color: theme.colors.textSecondary }]}>
-                {user?.phoneNumber || '+91 98765 43210'}
+                {user?.email
+                  ? `${user?.phoneNumber ? `${user.phoneNumber} • ` : ''}${user.email}`
+                  : user?.phoneNumber || ''}
               </Text>
               <Text style={[styles.userLocation, { color: theme.colors.primary }]}>
                 {user?.village ? `${user.village}, ${user.district}, ${user.state}` : 'Pune, Maharashtra'}
+              </Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.success, marginTop: 4 }}>
+                ✓ Firebase Authenticated
               </Text>
             </View>
           </View>

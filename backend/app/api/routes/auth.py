@@ -12,6 +12,7 @@ from app.schemas.user import (
     TokenResponse,
     RefreshTokenRequest,
     FirebaseLoginRequest,
+    PasswordResetRequest,
 )
 from app.services.auth_service import AuthService
 
@@ -46,8 +47,8 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)) -> T
 @router.post(
     "/firebase-login",
     response_model=TokenResponse,
-    summary="Firebase / Google OAuth login",
-    description="Authenticate via Firebase Google ID token, creating or retrieving the farmer's account."
+    summary="Firebase Authentication login/signup",
+    description="Authenticate via Firebase ID token, creating or retrieving the farmer's account."
 )
 async def firebase_login(
     req: FirebaseLoginRequest,
@@ -55,6 +56,19 @@ async def firebase_login(
 ) -> TokenResponse:
     auth_service = AuthService(db)
     return await auth_service.login_with_firebase(req)
+
+
+@router.post(
+    "/password-reset-request",
+    summary="Request Firebase password reset",
+    description="Safely triggers a Firebase password reset email for an email-linked farmer account."
+)
+async def request_password_reset(
+    req: PasswordResetRequest,
+    db: AsyncSession = Depends(get_db)
+) -> dict:
+    auth_service = AuthService(db)
+    return await auth_service.request_password_reset(req.identifier)
 
 
 @router.post(
