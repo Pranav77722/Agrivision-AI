@@ -159,27 +159,35 @@ class DiagnosisService:
             nvidia_disease = nvidia_res["predicted_disease"]
             nvidia_conf = float(nvidia_res.get("confidence", 0.90))
 
-            # If pretrained ONNX identified a non-tomato crop with high confidence, guard against VLM Tomato bias
-            sarox_locked_non_tomato = bool(
+            # Prefer calibrated 133-class Sarox ONNX prediction when confident on leaf/fruit classes,
+            # while letting Nemotron 3.5 120B VL take the lead on unknown/uncertain/tuber samples.
+            sarox_decisive = bool(
                 has_usable_sarox
                 and sarox_res
                 and sarox_res.get("status") == "success"
-                and sarox_res["crop_type"].lower() != "tomato"
-                and nvidia_crop.lower() == "tomato"
+                and float(sarox_res.get("confidence", 0.0)) >= 0.72
+                and (
+                    sarox_res["crop_type"].lower() == nvidia_crop.lower()
+                    or (sarox_res["crop_type"].lower() != "tomato" and nvidia_crop.lower() == "tomato")
+                )
             )
-            if sarox_locked_non_tomato and sarox_res:
+            if sarox_decisive and sarox_res:
                 predicted_disease = sarox_res["predicted_disease"]
                 detected_crop = sarox_res["crop_type"]
-                conf_val = float(sarox_res["confidence"])
+                conf_val = max(float(sarox_res["confidence"]), nvidia_conf if predicted_disease.lower() == nvidia_disease.lower() else float(sarox_res["confidence"]))
             else:
                 predicted_disease = nvidia_disease
                 detected_crop = nvidia_crop
                 conf_val = nvidia_conf
 
             disease_res["confidence"] = conf_val
-            vision_model_id = nvidia_res.get("vision_model") or "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+            vision_model_id = nvidia_res.get("vision_model") or settings.NVIDIA_MODEL
+            is_120b = "120b" in vision_model_id.lower()
+            vlm_label = "NVIDIA Nemotron-3.5 VL 120B" if is_120b else "NVIDIA Nemotron-3 Omni Vision"
             disease_res["model_version"] = (
-                f"Sarox+Nemotron3"[:50] if has_usable_sarox else vision_model_id[:50]
+                ("Sarox+Nemotron3.5-120B" if is_120b else "Sarox+Nemotron3")[:50]
+                if has_usable_sarox
+                else vision_model_id[:50]
             )
 
             secondary_model = (
@@ -187,22 +195,22 @@ class DiagnosisService:
                     "model_name": "Sarox RepViT-M0.9 ONNX (133-Class)",
                     "prediction": sarox_res["predicted_disease"],
                     "confidence": float(sarox_res["confidence"]),
-                    "weight": 0.45,
+                    "weight": 0.50 if sarox_decisive else 0.35,
                 }
                 if has_usable_sarox and sarox_res
                 else {
                     "model_name": "Botanical Foliar CV",
                     "prediction": disease_res["predicted_disease"],
                     "confidence": float(disease_res.get("ensemble_results", {}).get("consensus_agreement", conf_val)),
-                    "weight": 0.30,
+                    "weight": 0.25,
                 }
             )
             disease_res["ensemble_results"]["models"] = [
                 {
-                    "model_name": "NVIDIA Nemotron-3 Omni Vision",
+                    "model_name": vlm_label,
                     "prediction": nvidia_disease,
                     "confidence": nvidia_conf,
-                    "weight": 0.55 if has_usable_sarox else 0.70,
+                    "weight": 0.50 if sarox_decisive else (0.65 if has_usable_sarox else 0.75),
                 },
                 secondary_model,
             ]

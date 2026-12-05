@@ -105,10 +105,10 @@ class Settings(BaseSettings):
         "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",
         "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"
     ]
-    NVIDIA_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
-    NVIDIA_FALLBACK_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    NVIDIA_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    NVIDIA_FALLBACK_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
     NVIDIA_API_URL: str = "https://integrate.api.nvidia.com/v1/chat/completions"
-    NVIDIA_TIMEOUT_SECONDS: int = 20
+    NVIDIA_TIMEOUT_SECONDS: int = 25
 
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 120
