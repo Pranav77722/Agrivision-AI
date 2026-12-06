@@ -30,23 +30,23 @@ export interface ColorTheme {
 }
 
 export const lightColors: ColorTheme = {
-  primary: '#1B5E20', // Deep Crop Emerald — high readability in bright field sunlight
-  primaryDark: '#144517',
-  primaryLight: '#E3F5E4',
-  secondary: '#22C55E', // Vibrant Leaf Accent
+  primary: '#14532D', // Deep Forest Green — high readability in bright field sunlight
+  primaryDark: '#0E3B20',
+  primaryLight: '#E8F3EC',
+  secondary: '#2E7D32', // Vibrant Leaf Accent
   secondaryLight: '#86EFAC',
   harvest: '#D97706', // Ripe Wheat / Harvest Gold
-  harvestLight: '#FEF3C7',
+  harvestLight: '#FEF6DF',
   soil: '#8D5524', // Rich Soil Terracotta accent
-  background: '#F6FAF4', // Warm sunlit field canvas
+  background: '#F7F9F7', // Crisp off-white agricultural canvas
   surface: '#FFFFFF',
-  surfaceElevated: '#FBFDF9',
-  border: '#D8E6D4', // Subtle leaf-tint border
-  textPrimary: '#132318',
-  textSecondary: '#4D6455',
+  surfaceElevated: '#F4F8F5',
+  border: '#DCE6DF', // Crisp subtle sage border
+  textPrimary: '#18241C',
+  textSecondary: '#536759',
   textMuted: '#7D9384',
   warning: '#D97706',
-  warningLight: '#FEF3C7',
+  warningLight: '#FEF6DF',
   danger: '#DC2626',
   dangerLight: '#FEE2E2',
   success: '#15803D',
@@ -55,9 +55,9 @@ export const lightColors: ColorTheme = {
   black: '#000000',
   card: '#FFFFFF',
   shadow: '#0E2914',
-  tint: '#1B5E20',
+  tint: '#14532D',
   tabIconDefault: '#6E8576',
-  tabIconSelected: '#1B5E20',
+  tabIconSelected: '#14532D',
 };
 
 export const darkColors: ColorTheme = {
@@ -92,10 +92,10 @@ export const darkColors: ColorTheme = {
 };
 
 export const palette = {
-  primaryGreen: '#1B5E20',
-  secondaryGreen: '#22C55E',
-  lightGreen: '#E3F5E4',
-  harvestGold: '#D97706',
+  primaryGreen: '#14532D',
+  secondaryGreen: '#2E7D32',
+  lightGreen: '#E8F3EC',
+  harvestGold: '#F4B942',
   soilBrown: '#8D5524',
   darkBg: '#0A140F',
   white: '#FFFFFF',

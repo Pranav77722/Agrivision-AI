@@ -4,7 +4,7 @@
   "generateReport": "PDF अहवाल तयार करा",
   "downloadPdf": "PDF डाउनलोड करा",
   "saveToDevice": "PDF जतन करा",
-  "shareReport": "PDF पाठवा (WhatsApp व इतर अॅप्स)",
+  "shareReport": "PDF पाठवा (WhatsApp व इतर ॲप्स)",
   "sharePdfShort": "PDF पाठवा",
   "reportDetails": "अहवाल माहिती",
   "reportNumber": "अहवाल क्रमांक: #{{id}}",
@@ -16,6 +16,6 @@
   "confidenceScore": "ML अचूकता विश्वास",
   "severityRating": "नुकसानीची तीव्रता",
   "actionPlanSummary": "उपाययोजना सारांश",
-  "officialDisclaimer": "हा अहवाल अॅग्रीव्हिजन ML मॉडेल्स आणि ICAR मार्गदर्शक तत्त्वांवर आधारित आहे.",
+  "officialDisclaimer": "हा अहवाल ॲग्रिव्हिजन AI+ ML मॉडेल्स आणि ICAR मार्गदर्शक तत्त्वांवर आधारित आहे.",
   "noReports": "अद्याप कोणताही अहवाल तयार केलेला नाही. नवीन अहवाल तयार करण्यासाठी पीक स्कॅन करा."
 }

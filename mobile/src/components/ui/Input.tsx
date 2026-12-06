@@ -33,6 +33,8 @@ export const Input: React.FC<InputProps> = ({
   inputStyle,
   labelStyle,
   secureTextEntry,
+  onFocus,
+  onBlur,
   ...rest
 }) => {
   const theme = useTheme();
@@ -91,8 +93,14 @@ export const Input: React.FC<InputProps> = ({
             },
             inputStyle,
           ]}
-          onBlur={() => setIsFocused(false)}
-          onFocus={() => setIsFocused(true)}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
           {...rest}
         />
 

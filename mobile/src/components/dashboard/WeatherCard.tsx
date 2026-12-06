@@ -66,8 +66,8 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
       style={[
         styles.card,
         {
-          backgroundColor: theme.isDark ? '#11251B' : '#EDF9EE',
-          borderColor: theme.isDark ? '#1F4431' : '#BCE8C2',
+          backgroundColor: theme.isDark ? '#11251B' : '#EAF7EB',
+          borderColor: theme.isDark ? '#1F4431' : '#C5E6C9',
         },
       ]}
     >
@@ -88,14 +88,28 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
           <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
             {t('weatherTitle', { defaultValue: 'Hyper-local Weather' })}
           </Text>
-          <Text numberOfLines={1} style={[styles.conditionText, { color: theme.colors.textSecondary }]}>
+          <Text numberOfLines={2} style={[styles.conditionText, { color: theme.colors.textSecondary }]}>
             {hierarchy ? `${hierarchy} • ` : ''}{condition} {updatedAt ? `• ${updatedAt}` : ''}
           </Text>
         </View>
 
         <View style={styles.tempBadge}>
-          {renderWeatherIcon()}
-          <View>
+          <View
+            style={[
+              styles.weatherIconBox,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.06)'
+                  : 'rgba(255, 255, 255, 0.78)',
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : '#D4EDD7',
+              },
+            ]}
+          >
+            {renderWeatherIcon()}
+          </View>
+          <View style={styles.tempTextCol}>
             <Text style={[styles.tempText, { color: theme.colors.textPrimary }]}>
               {temperature}°C
             </Text>
@@ -111,33 +125,63 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
       <View style={[styles.divider, { backgroundColor: theme.isDark ? '#1F4431' : '#CDEFD1' }]} />
 
       <View style={styles.metricsRow}>
-        <View style={styles.metricItem}>
+        <View
+          style={[
+            styles.metricItem,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.04)'
+                : 'rgba(255, 255, 255, 0.72)',
+              borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#D4EDD7',
+            },
+          ]}
+        >
           <Ionicons name="water-outline" size={18} color="#0EA5E9" />
-          <Text style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
-            {t('humidity', { defaultValue: 'Humidity' })}
-          </Text>
-          <Text style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
+          <Text numberOfLines={1} style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
             {humidity}%
           </Text>
+          <Text numberOfLines={1} style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
+            {t('humidity', { defaultValue: 'Humidity' })}
+          </Text>
         </View>
 
-        <View style={styles.metricItem}>
+        <View
+          style={[
+            styles.metricItem,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.04)'
+                : 'rgba(255, 255, 255, 0.72)',
+              borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#D4EDD7',
+            },
+          ]}
+        >
           <Ionicons name="speedometer-outline" size={18} color="#6366F1" />
-          <Text style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
-            {t('windSpeed', { defaultValue: 'Wind' })}
-          </Text>
-          <Text style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
+          <Text numberOfLines={1} style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
             {windSpeed} km/h
           </Text>
+          <Text numberOfLines={1} style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
+            {t('windSpeed', { defaultValue: 'Wind' })}
+          </Text>
         </View>
 
-        <View style={styles.metricItem}>
+        <View
+          style={[
+            styles.metricItem,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.04)'
+                : 'rgba(255, 255, 255, 0.72)',
+              borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#D4EDD7',
+            },
+          ]}
+        >
           <Ionicons name="rainy-outline" size={18} color="#3B82F6" />
-          <Text style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
-            {t('rainfall', { defaultValue: 'Rainfall' })}
-          </Text>
-          <Text style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
+          <Text numberOfLines={1} style={[styles.metricValue, { color: theme.colors.textPrimary }]}>
             {rainfall} mm
+          </Text>
+          <Text numberOfLines={1} style={[styles.metricLabel, { color: theme.colors.textSecondary }]}>
+            {t('rainfall', { defaultValue: 'Rainfall' })}
           </Text>
         </View>
       </View>
@@ -155,7 +199,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
         >
           <Ionicons name="checkmark-circle" size={15} color="#15803D" />
           <Text
-            numberOfLines={2}
+            numberOfLines={3}
             style={[styles.advisoryText, { color: theme.isDark ? '#86EFAC' : '#14532D' }]}
           >
             {sprayingNote}
@@ -169,35 +213,40 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     marginVertical: 8,
+    borderRadius: 18,
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 10,
   },
   locationContainer: {
     flex: 1,
+    minWidth: 0,
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
+    flexWrap: 'wrap',
+    marginBottom: 5,
     gap: 5,
   },
   district: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
+    flexShrink: 1,
   },
   liveGpsBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(22, 163, 74, 0.15)',
+    backgroundColor: 'rgba(22, 163, 74, 0.14)',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   liveGpsDot: {
     width: 6,
@@ -213,24 +262,41 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '800',
+    letterSpacing: -0.2,
   },
   conditionText: {
     fontSize: 11.5,
-    marginTop: 2,
+    lineHeight: 16,
+    marginTop: 3,
   },
   tempBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
+  },
+  weatherIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tempTextCol: {
+    alignItems: 'flex-end',
   },
   tempText: {
-    fontSize: 26,
+    fontSize: 25,
     fontWeight: '800',
-    lineHeight: 30,
+    lineHeight: 29,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   tempRange: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
+    marginTop: 1,
   },
   divider: {
     height: 1,
@@ -239,19 +305,25 @@ const styles = StyleSheet.create({
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
   },
   metricItem: {
     alignItems: 'center',
     flex: 1,
-    gap: 2,
+    gap: 3,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   metricLabel: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   metricValue: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   advisoryRow: {
     flexDirection: 'row',

@@ -38,7 +38,7 @@ export const Container: React.FC<ContainerProps> = ({
   const horizontalPad = padding ? theme.spacing.base : 0;
   const topPad = padding ? theme.spacing.base : 0;
   const bottomPad = withTabBarOffset
-    ? Math.max(insets.bottom + 104, 114)
+    ? Math.max(insets.bottom + 102, 112)
     : Math.max(insets.bottom + 24, 32);
 
   if (!scrollable) {

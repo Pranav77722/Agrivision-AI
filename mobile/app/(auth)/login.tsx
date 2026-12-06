@@ -18,6 +18,7 @@ import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { loginSchema, LoginFormData } from '../../src/utils/validators';
 import { useAuthStore } from '../../src/store/authStore';
 import { authService } from '../../src/services/authService';
@@ -83,7 +84,10 @@ export default function LoginScreen() {
               <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
             </TouchableOpacity>
 
-            <LanguageSelector compact />
+            <View style={styles.topBarActions}>
+              <ThemeToggle size="sm" />
+              <LanguageSelector compact />
+            </View>
           </View>
 
           <View style={styles.header}>
@@ -207,6 +211,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   header: {
     marginTop: 16,

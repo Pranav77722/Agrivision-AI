@@ -22,8 +22,8 @@ const resolveIsDark = (mode: ThemeMode): boolean => {
 };
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  mode: 'light',
-  isDark: false,
+  mode: 'dark',
+  isDark: true,
 
   setThemeMode: async (mode: ThemeMode) => {
     const isDark = resolveIsDark(mode);
@@ -46,10 +46,10 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       if (stored === 'dark' || stored === 'light' || stored === 'system') {
         set({ mode: stored as ThemeMode, isDark: resolveIsDark(stored as ThemeMode) });
       } else {
-        set({ mode: 'light', isDark: false });
+        set({ mode: 'dark', isDark: true });
       }
     } catch {
-      set({ mode: 'light', isDark: false });
+      set({ mode: 'dark', isDark: true });
     }
   },
 }));

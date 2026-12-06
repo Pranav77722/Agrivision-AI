@@ -1,5 +1,5 @@
 {
-  "welcomeTitle": "एग्रीविज़न AI+ में आपका स्वागत है",
+  "welcomeTitle": "एग्रिविज़न AI+ में आपका स्वागत है",
   "welcomeSubtitle": "रोग पहचान, कीट प्रबंधन और अधिकतम पैदावार के लिए आपका आधुनिक कृषि सलाहकार।",
   "getStarted": "शुरू करें",
   "loginTitle": "स्वागत है, किसान साथी",
@@ -31,5 +31,24 @@
   "slide2Desc": "हानिकारक कीटों की समय पर पहचान करें और पत्ती पर क्षति का सटीक प्रतिशत जानें।",
   "slide3Title": "पैदावार अनुमान व AI सलाहकार",
   "slide3Desc": "अपने जिले, मिट्टी और मौसम अनुसार पैदावार का अनुमान और 24/7 किसान AI सलाह पाएं।",
-  "skip": "छोड़ें"
+  "skip": "छोड़ें",
+  "stepIndicator": "चरण {{current}} / {{total}}",
+  "stepPersonalShort": "व्यक्तिगत",
+  "stepFarmShort": "खेत",
+  "stepSecurityShort": "समीक्षा",
+  "cardPersonalTitle": "किसान पहचान",
+  "cardPersonalDesc": "अपनी प्रोफ़ाइल शुरू करने के लिए नाम और मोबाइल नंबर दर्ज करें।",
+  "cardFarmTitle": "खेत और फसलें",
+  "cardFarmDesc": "स्थानीय सलाह के लिए अपना गाँव, भूमि और मुख्य फसलें चुनें।",
+  "cardSecurityTitle": "समीक्षा और सुरक्षा",
+  "cardSecurityDesc": "पहले दी गई जानकारी जांचें और खाते के लिए पासवर्ड सेट करें।",
+  "previousInfoTitle": "पहले भरी गई जानकारी",
+  "reviewPersonalTitle": "व्यक्तिगत विवरण",
+  "reviewFarmTitle": "खेत और फसलें",
+  "farmAreaLabel": "कुल कृषि भूमि (एकड़)",
+  "farmAreaError": "कृपया 0.1 से 1000 एकड़ के बीच मान्य क्षेत्र दर्ज करें",
+  "primaryCropsLabel": "मुख्य फसलें चुनें",
+  "primaryCropsHint": "अपनी उगाई जाने वाली एक या अधिक फसलें चुनें",
+  "passwordHint": "खाते की सुरक्षा के लिए कम से कम 6 अक्षरों का पासवर्ड चुनें",
+  "cropsSelectedCount": "{{count}} चयनित"
 }

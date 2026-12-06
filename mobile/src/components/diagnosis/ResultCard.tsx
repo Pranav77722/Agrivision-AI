@@ -56,11 +56,11 @@ export const ResultCard: React.FC<ResultCardProps> = ({
 
   const severityVariant =
     diagnosis.severity.severityClass === 'healthy' ||
-    diagnosis.severity.severityClass === 'mild'
+      diagnosis.severity.severityClass === 'mild'
       ? 'success'
       : diagnosis.severity.severityClass === 'moderate'
-      ? 'warning'
-      : 'danger';
+        ? 'warning'
+        : 'danger';
 
   const confidencePercent =
     diagnosis.confidence <= 1 ? diagnosis.confidence * 100 : diagnosis.confidence;
@@ -153,17 +153,16 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               <Text style={[styles.fallbackText, { color: theme.colors.textSecondary }]}>
                 {imageError
                   ? t('imageLoadFailed', {
-                      defaultValue: 'Unable to load saved image',
-                    })
+                    defaultValue: 'Unable to load saved image',
+                  })
                   : t('imageUnavailable', {
-                      defaultValue: 'Crop image unavailable',
-                    })}
+                    defaultValue: 'Crop image unavailable',
+                  })}
               </Text>
               {Boolean(activeImageUri) && imageError && (
                 <TouchableOpacity
                   style={[styles.retryBtn, { backgroundColor: theme.colors.primary }]}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
+                  onPress={() => {
                     setImageError(false);
                     setImageLoading(true);
                     setRetryCount((c) => c + 1);
@@ -182,8 +181,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               <Text style={styles.loadingText}>
                 {generatingHeatmap
                   ? t('generatingGradCam', {
-                      defaultValue: 'Generating Grad-CAM...',
-                    })
+                    defaultValue: 'Generating Grad-CAM...',
+                  })
                   : 'Loading photo...'}
               </Text>
             </View>

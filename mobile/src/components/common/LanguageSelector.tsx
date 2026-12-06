@@ -70,18 +70,18 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           style={[
             styles.triggerPill,
             {
-              backgroundColor: theme.isDark ? '#1E293B' : '#DCFCE7',
-              borderColor: theme.isDark ? '#334155' : '#86EFAC',
+              backgroundColor: theme.isDark ? '#182B22' : '#EAF7EB',
+              borderColor: theme.colors.border,
             },
             style,
           ]}
           onPress={() => setModalVisible(true)}
         >
-          <Ionicons name="globe-outline" size={15} color={theme.colors.primary} />
+          <Ionicons name="globe-outline" size={14} color={theme.colors.primary} />
           <Text style={[styles.triggerText, { color: theme.colors.primary }]}>
-            {activeLangObj?.nativeName || 'English'}
+            {activeLangObj?.code === 'en' ? 'EN' : activeLangObj?.nativeName || 'EN'}
           </Text>
-          <Ionicons name="chevron-down" size={13} color={theme.colors.primary} />
+          <Ionicons name="chevron-down" size={12} color={theme.colors.primary} />
         </TouchableOpacity>
 
         {/* Modal Sheet for Language Selection */}
@@ -382,14 +382,15 @@ const styles = StyleSheet.create({
   triggerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1.2,
+    justifyContent: 'center',
+    height: 32,
+    gap: 4,
+    paddingHorizontal: 9,
+    borderRadius: 16,
+    borderWidth: 1,
   },
   triggerText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 

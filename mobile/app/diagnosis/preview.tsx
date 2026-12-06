@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { Button } from '../../src/components/ui/Button';
 import {
   LeafScanLaserOverlay,
@@ -113,7 +114,7 @@ export default function PreviewScreen() {
         <Text style={[styles.headerTitle, { color: theme.colors.textPrimary }]}>
           {t('diagnosis:title')}
         </Text>
-        <View style={{ width: 24 }} />
+        <ThemeToggle size="sm" />
       </View>
 
       <ScrollView
@@ -139,30 +140,66 @@ export default function PreviewScreen() {
             showsHorizontalScrollIndicator={false}
           >
             {CROPS.map((crop) => {
-              const active = selectedCrop === crop;
+              const comingSoon = crop === 'auto';
+              const active = selectedCrop === crop && !comingSoon;
               return (
                 <TouchableOpacity
                   key={crop}
+                  accessibilityState={{ selected: active, disabled: comingSoon }}
                   activeOpacity={0.8}
+                  disabled={comingSoon}
                   style={[
                     styles.cropChip,
                     {
-                      backgroundColor: active ? theme.colors.primary : theme.colors.surface,
+                      backgroundColor: active
+                        ? theme.colors.primary
+                        : comingSoon
+                        ? theme.colors.surfaceElevated
+                        : theme.colors.surface,
                       borderColor: active ? theme.colors.primary : theme.colors.border,
                     },
+                    comingSoon && styles.cropChipComingSoon,
                   ]}
-                  onPress={() => setSelectedCrop(crop)}
+                  onPress={() => {
+                    if (!comingSoon) setSelectedCrop(crop);
+                  }}
                 >
                   <Text
                     style={[
                       styles.cropChipText,
-                      { color: active ? '#FFFFFF' : theme.colors.textPrimary },
+                      {
+                        color: active
+                          ? '#FFFFFF'
+                          : comingSoon
+                          ? theme.colors.textMuted
+                          : theme.colors.textPrimary,
+                      },
                     ]}
                   >
                     {t(`diagnosis:crops.${crop}` as any, {
                       defaultValue: crop === 'auto' ? 'Auto Detect (ML)' : crop,
                     })}
                   </Text>
+                  {comingSoon && (
+                    <View
+                      style={[
+                        styles.comingSoonPill,
+                        {
+                          backgroundColor: theme.isDark ? '#451A03' : '#FEF6DF',
+                          borderColor: theme.isDark ? '#78350F' : '#FDE68A',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.comingSoonText,
+                          { color: theme.isDark ? '#FBBF24' : '#B45309' },
+                        ]}
+                      >
+                        {t('diagnosis:comingSoon', { defaultValue: 'Coming Soon' })}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -261,14 +298,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cropChip: {
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 20,
     borderWidth: 1.2,
   },
+  cropChipComingSoon: {
+    borderStyle: 'dashed',
+  },
   cropChipText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  comingSoonPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  comingSoonText: {
+    fontSize: 9.5,
+    fontWeight: '800',
   },
   analyzingCard: {
     flexDirection: 'row',

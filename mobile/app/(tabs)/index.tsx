@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-na
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Container } from '../../src/components/layout/Container';
 import { WeatherCard } from '../../src/components/dashboard/WeatherCard';
@@ -12,6 +13,7 @@ import { DiagnosisCard } from '../../src/components/diagnosis/DiagnosisCard';
 import { SkeletonLoader } from '../../src/components/ui/SkeletonLoader';
 import { Card } from '../../src/components/ui/Card';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { weatherService, LiveWeatherData } from '../../src/services/weatherService';
 import { useAuthStore } from '../../src/store/authStore';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
@@ -21,6 +23,7 @@ export default function DashboardScreen() {
   const { t } = useTranslation(['dashboard', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const history = useDiagnosisStore((s) => s.history);
   const deletingId = useDiagnosisStore((s) => s.deletingId);
@@ -84,15 +87,21 @@ export default function DashboardScreen() {
     (h) => h.isHealthy || h.severity?.severityClass === 'mild'
   ).length;
 
+  const screenBg = theme.isDark ? theme.colors.background : '#F7F9F7';
+  const cardSurface = theme.isDark ? theme.colors.surface : '#FFFFFF';
+  const subtleBorder = theme.isDark ? theme.colors.border : '#DCE6DF';
+  const headingColor = theme.isDark ? theme.colors.textPrimary : '#18241C';
+  const subtextColor = theme.isDark ? theme.colors.textSecondary : '#536759';
+
   return (
-    <SafeArea style={styles.safeArea}>
+    <SafeArea style={{ ...styles.safeArea, backgroundColor: screenBg }}>
       {/* Header bar */}
       <View
         style={[
           styles.headerBar,
           {
-            backgroundColor: theme.colors.surface,
-            borderBottomColor: theme.colors.border,
+            backgroundColor: cardSurface,
+            borderBottomColor: subtleBorder,
           },
         ]}
       >
@@ -102,7 +111,7 @@ export default function DashboardScreen() {
             style={[
               styles.headerLogo,
               {
-                borderColor: theme.isDark ? '#334155' : '#86EFAC',
+                borderColor: subtleBorder,
               },
             ]}
             resizeMode="contain"
@@ -110,7 +119,7 @@ export default function DashboardScreen() {
           <View style={styles.userInfo}>
             <Text
               numberOfLines={1}
-              style={[styles.greeting, { color: theme.colors.textPrimary }]}
+              style={[styles.greeting, { color: headingColor }]}
             >
               {t('dashboard:greeting', { name: farmerName })}
             </Text>
@@ -118,7 +127,7 @@ export default function DashboardScreen() {
               <Ionicons name="location-sharp" size={12} color={theme.colors.primary} />
               <Text
                 numberOfLines={1}
-                style={[styles.villageSub, { color: theme.colors.textSecondary }]}
+                style={[styles.villageSub, { color: subtextColor }]}
               >
                 {weatherData?.fullHierarchy || (deviceLocationName ? `${deviceLocationName}, Sangamner • Ahilyanagar` : 'Gunjalwadi, Sangamner • Ahilyanagar')}
               </Text>
@@ -127,21 +136,32 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <ThemeToggle size="sm" />
           <LanguageSelector compact />
           <TouchableOpacity
             accessibilityRole="button"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={[styles.iconBtn, { backgroundColor: theme.colors.background }]}
+            style={[
+              styles.iconBtn,
+              {
+                backgroundColor: theme.isDark ? theme.colors.surfaceElevated : '#F7F9F7',
+                borderColor: subtleBorder,
+              },
+            ]}
             onPress={() => router.push('/reports' as any)}
           >
-            <Ionicons name="notifications-outline" size={20} color={theme.colors.textPrimary} />
+            <Ionicons name="notifications-outline" size={18} color={headingColor} />
             {criticalCount > 0 && <View style={styles.notifDot} />}
           </TouchableOpacity>
         </View>
       </View>
 
       <Container
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom + 116, 128),
+        }}
         refreshing={refreshing}
+        style={{ backgroundColor: screenBg }}
         withTabBarOffset
         onRefresh={onRefresh}
       >
@@ -151,15 +171,17 @@ export default function DashboardScreen() {
           style={[
             styles.heroBanner,
             {
-              backgroundColor: theme.isDark ? '#14532D' : '#1B5E20',
+              backgroundColor: '#14532D',
+              borderColor: '#1E6B3C',
             },
-            theme.shadows.md,
           ]}
           onPress={() => router.push('/(tabs)/diagnose' as any)}
         >
+          <View pointerEvents="none" style={styles.heroGlowOrb} />
+          <View pointerEvents="none" style={styles.heroBottomShade} />
           <View style={styles.heroBannerContent}>
             <View style={styles.heroPill}>
-              <Ionicons name="hardware-chip-outline" size={12} color="#86EFAC" />
+              <Ionicons name="hardware-chip-outline" size={12} color="#F4B942" />
               <Text style={styles.heroPillText}>133-CLASS ML PATHOLOGY</Text>
             </View>
             <Text style={styles.heroTitle}>Check Your Crop Health</Text>
@@ -167,8 +189,10 @@ export default function DashboardScreen() {
               Snap a leaf or tuber for instant ML diagnosis, severity & organic/chemical care.
             </Text>
           </View>
-          <View style={styles.heroCameraBtn}>
-            <Ionicons name="camera" size={26} color="#1B5E20" />
+          <View style={styles.heroCameraHalo}>
+            <View style={styles.heroCameraBtn}>
+              <Ionicons name="camera" size={24} color="#14532D" />
+            </View>
           </View>
         </TouchableOpacity>
 
@@ -218,11 +242,18 @@ export default function DashboardScreen() {
               : 'Rabi Season Advisory'
           }
           title="Agronomic Field Insights"
-          style={styles.seasonalCard}
+          style={[styles.seasonalCard, { borderColor: subtleBorder }]}
         >
           <View style={styles.seasonalRow}>
-            <Ionicons name="bulb-outline" size={24} color="#F59E0B" />
-            <Text style={[styles.seasonalText, { color: theme.colors.textPrimary }]}>
+            <View
+              style={[
+                styles.seasonalIconBox,
+                { backgroundColor: theme.isDark ? '#451A03' : '#FEF6DF' },
+              ]}
+            >
+              <Ionicons name="bulb-outline" size={20} color="#D97706" />
+            </View>
+            <Text style={[styles.seasonalText, { color: headingColor }]}>
               {weatherData?.sprayingNote
                 ? `${weatherData.sprayingNote} Based on live humidity (${weatherData.humidity}%), maintain routine morning inspection for fungal spores.`
                 : t('dashboard:seasonalAdvice')}
@@ -232,37 +263,63 @@ export default function DashboardScreen() {
 
         {/* Recent Diagnoses Section */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
+          <Text style={[styles.sectionTitle, { color: headingColor }]}>
             {t('dashboard:recentDiagnoses')}
           </Text>
-          <TouchableOpacity onPress={() => router.push('/archive' as any)}>
-            <Text style={[styles.viewAllText, { color: theme.colors.primary }]}>
+          <TouchableOpacity
+            style={[
+              styles.viewAllPill,
+              { backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC' },
+            ]}
+            onPress={() => router.push('/archive' as any)}
+          >
+            <Text
+              style={[
+                styles.viewAllText,
+                { color: theme.isDark ? '#4ADE80' : '#14532D' },
+              ]}
+            >
               {t('dashboard:viewAllScans')}
             </Text>
           </TouchableOpacity>
         </View>
 
         {history.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="leaf-outline" size={36} color={theme.colors.primary} />
-            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+          <View
+            style={[
+              styles.emptyCard,
+              {
+                backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC',
+                borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.emptyIconCircle,
+                { backgroundColor: theme.isDark ? '#14532D' : '#FFFFFF' },
+              ]}
+            >
+              <Ionicons
+                name="leaf-outline"
+                size={24}
+                color={theme.isDark ? '#4ADE80' : '#14532D'}
+              />
+            </View>
+            <Text style={[styles.emptyText, { color: subtextColor }]}>
               {t('dashboard:noDiagnosesYet')}
             </Text>
             <TouchableOpacity
-              style={{
-                marginTop: 8,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                borderRadius: 12,
-                backgroundColor: theme.colors.primary,
-              }}
+              style={[
+                styles.emptyCtaBtn,
+                { backgroundColor: theme.isDark ? theme.colors.primary : '#14532D' },
+              ]}
               onPress={() => router.push('/(tabs)/diagnose' as any)}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                Scan First Crop Leaf
-              </Text>
+              <Ionicons name="camera" size={15} color="#FFFFFF" />
+              <Text style={styles.emptyCtaText}>Scan First Crop Leaf</Text>
             </TouchableOpacity>
-          </Card>
+          </View>
         ) : (
           history.slice(0, 3).map((item) => (
             <DiagnosisCard
@@ -301,40 +358,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
   userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flex: 1,
-    marginRight: 8,
+    minWidth: 0,
+    marginRight: 6,
   },
   userInfo: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    marginTop: 2,
+    marginTop: 1,
   },
   headerLogo: {
-    width: 40,
-    height: 40,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     borderWidth: 1.2,
     backgroundColor: '#FFFFFF',
   },
   greeting: {
-    fontSize: 15.5,
+    fontSize: 14.5,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
   villageSub: {
-    fontSize: 11.5,
+    fontSize: 11,
   },
   headerRight: {
     flexDirection: 'row',
@@ -342,33 +401,52 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
   },
   notifDot: {
     position: 'absolute',
-    top: 7,
-    right: 8,
+    top: 6,
+    right: 6,
     width: 7,
     height: 7,
     borderRadius: 3.5,
     backgroundColor: '#DC2626',
   },
-  contentContainer: {
-    paddingBottom: 110,
-  },
   heroBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 8,
-    gap: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 17,
+    paddingVertical: 16,
+    marginBottom: 10,
+    gap: 14,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroGlowOrb: {
+    position: 'absolute',
+    right: -28,
+    top: -36,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(34, 197, 94, 0.16)',
+  },
+  heroBottomShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '42%',
+    backgroundColor: 'rgba(7, 36, 18, 0.24)',
   },
   heroBannerContent: {
     flex: 1,
@@ -379,33 +457,46 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 5,
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(134, 239, 172, 0.25)',
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    marginBottom: 8,
   },
   heroPillText: {
-    color: '#BBF7D0',
+    color: '#EAF7EB',
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   heroTitle: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 18.5,
     fontWeight: '800',
-    letterSpacing: -0.2,
+    lineHeight: 23,
+    letterSpacing: -0.3,
   },
   heroSub: {
     color: '#DCFCE7',
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 4,
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    marginTop: 5,
+  },
+  heroCameraHalo: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   heroCameraBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 15,
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -417,7 +508,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    paddingVertical: 4,
+    paddingVertical: 2,
+  },
+  seasonalIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
   },
   seasonalText: {
     fontSize: 13,
@@ -429,23 +528,57 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 14,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  viewAllPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   viewAllText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   emptyCard: {
     alignItems: 'center',
-    padding: 24,
-    gap: 8,
+    justifyContent: 'center',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    gap: 10,
+  },
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 13.5,
+    lineHeight: 19,
     textAlign: 'center',
+    fontWeight: '500',
+  },
+  emptyCtaBtn: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  emptyCtaText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
 });

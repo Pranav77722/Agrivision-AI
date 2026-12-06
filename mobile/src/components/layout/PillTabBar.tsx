@@ -1,16 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Pressable,
   StyleSheet,
   Platform,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  useSharedValue,
+  SharedValue,
+  interpolate,
+  interpolateColor,
   useAnimatedStyle,
+  useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useTheme } from '../../hooks/useTheme';
@@ -65,52 +71,173 @@ const TAB_LABELS: Record<'en' | 'mr' | 'hi', Record<string, string>> = {
   },
 };
 
+const BORDER_WIDTH = 1;
 const TRACK_PADDING = 5;
 
+function clampWorklet(value: number, min: number, max: number): number {
+  'worklet';
+  return Math.min(Math.max(value, min), max);
+}
+
+interface PillPanValues {
+  tabWidth: number;
+  numTabs: number;
+  activeIndex: number;
+  isDragging: SharedValue<number>;
+  pillLift: SharedValue<number>;
+  pillTranslateX: SharedValue<number>;
+  pillProgress: SharedValue<number>;
+  pillStretch: SharedValue<number>;
+  selectTabByIndex: (index: number) => void;
+}
+
+/** Builds a horizontal drag/slide gesture for tracking and snapping the tab pill. */
+function buildPillPanGesture(values: PillPanValues) {
+  const {
+    tabWidth,
+    numTabs,
+    activeIndex,
+    isDragging,
+    pillLift,
+    pillTranslateX,
+    pillProgress,
+    pillStretch,
+    selectTabByIndex,
+  } = values;
+
+  return Gesture.Pan()
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-28, 28])
+    .shouldCancelWhenOutside(false)
+    .onStart((e) => {
+      if (tabWidth <= 0 || numTabs <= 1) return;
+      isDragging.value = 1;
+      pillLift.value = withSpring(1, { damping: 16, stiffness: 260 });
+
+      const maxX = (numTabs - 1) * tabWidth;
+      const rawX = e.x - TRACK_PADDING - tabWidth / 2;
+      const clampedX = clampWorklet(rawX, 0, maxX);
+
+      pillTranslateX.value = withSpring(clampedX, {
+        damping: 20,
+        stiffness: 340,
+        mass: 0.45,
+      });
+      pillProgress.value = clampedX / tabWidth;
+    })
+    .onUpdate((e) => {
+      if (tabWidth <= 0 || numTabs <= 1) return;
+      const maxX = (numTabs - 1) * tabWidth;
+      const rawX = e.x - TRACK_PADDING - tabWidth / 2;
+
+      let nextX = rawX;
+      if (rawX < 0) {
+        nextX = rawX * 0.22;
+      } else if (rawX > maxX) {
+        nextX = maxX + (rawX - maxX) * 0.22;
+      }
+
+      pillTranslateX.value = nextX;
+      pillProgress.value = clampWorklet(nextX / tabWidth, 0, numTabs - 1);
+      pillStretch.value = clampWorklet(Math.abs(e.velocityX) / 2600, 0, 0.14);
+    })
+    .onEnd((e) => {
+      if (tabWidth <= 0 || numTabs <= 1) return;
+      const maxX = (numTabs - 1) * tabWidth;
+      const projectedX = clampWorklet(
+        pillTranslateX.value + e.velocityX * 0.08,
+        0,
+        maxX
+      );
+      const targetIdx = clampWorklet(Math.round(projectedX / tabWidth), 0, numTabs - 1);
+      const snapX = targetIdx * tabWidth;
+
+      isDragging.value = 0;
+      pillTranslateX.value = withSpring(snapX, {
+        damping: 16,
+        stiffness: 210,
+        mass: 0.72,
+      });
+      pillProgress.value = withSpring(targetIdx, {
+        damping: 16,
+        stiffness: 210,
+        mass: 0.72,
+      });
+      pillStretch.value = withSpring(0, { damping: 14, stiffness: 200 });
+      pillLift.value = withSpring(0, { damping: 15, stiffness: 200 });
+
+      scheduleOnRN(selectTabByIndex, targetIdx);
+    })
+    .onFinalize(() => {
+      if (tabWidth <= 0 || isDragging.value === 0) return;
+      isDragging.value = 0;
+      pillTranslateX.value = withSpring(activeIndex * tabWidth, {
+        damping: 17,
+        stiffness: 205,
+      });
+      pillProgress.value = withSpring(activeIndex, {
+        damping: 17,
+        stiffness: 205,
+      });
+      pillStretch.value = withSpring(0);
+      pillLift.value = withSpring(0);
+    });
+}
+
 interface TabItemButtonProps {
+  index: number;
   label: string;
-  iconName: keyof typeof Ionicons.glyphMap;
+  activeIconName: keyof typeof Ionicons.glyphMap;
+  inactiveIconName: keyof typeof Ionicons.glyphMap;
   isFocused: boolean;
+  pillProgress: SharedValue<number>;
   activeColor: string;
   inactiveColor: string;
   onPress: () => void;
   onLongPress: () => void;
 }
 
+/** Tab button whose icon & label smoothly animate and morph as the pill slides across it. */
 const TabItemButton: React.FC<TabItemButtonProps> = ({
+  index,
   label,
-  iconName,
+  activeIconName,
+  inactiveIconName,
   isFocused,
+  pillProgress,
   activeColor,
   inactiveColor,
   onPress,
   onLongPress,
 }) => {
-  const focusProgress = useSharedValue(isFocused ? 1 : 0);
   const { animatedStyle: pressAnimStyle, onPressInHandler, onPressOutHandler } = usePressScale(0.9);
 
-  useEffect(() => {
-    focusProgress.value = withSpring(isFocused ? 1 : 0, {
-      damping: 18,
-      stiffness: 220,
-      mass: 0.75,
-    });
-  }, [isFocused, focusProgress]);
-
   const iconAnimStyle = useAnimatedStyle(() => {
-    const scale = 1 + focusProgress.value * 0.1;
-    const translateY = focusProgress.value * -1.5;
+    const proximity = Math.max(0, 1 - Math.abs(pillProgress.value - index));
     return {
-      transform: [{ translateY }, { scale }],
+      transform: [
+        { translateY: proximity * -1.4 },
+        { scale: 1 + proximity * 0.14 },
+      ],
     };
   });
 
-  const labelAnimStyle = useAnimatedStyle(() => ({
-    opacity: withTiming(isFocused ? 1 : 0.85, { duration: 150 }),
-    transform: [{ translateY: focusProgress.value * -0.5 }],
+  const activeIconOpacityStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - Math.abs(pillProgress.value - index)),
   }));
 
-  const itemColor = isFocused ? activeColor : inactiveColor;
+  const inactiveIconOpacityStyle = useAnimatedStyle(() => ({
+    opacity: 1 - Math.max(0, 1 - Math.abs(pillProgress.value - index)),
+  }));
+
+  const labelAnimStyle = useAnimatedStyle(() => {
+    const proximity = Math.max(0, 1 - Math.abs(pillProgress.value - index));
+    return {
+      color: interpolateColor(proximity, [0, 1], [inactiveColor, activeColor]),
+      opacity: interpolate(proximity, [0, 1], [0.85, 1]),
+      transform: [{ translateY: proximity * -0.5 }],
+    };
+  });
 
   return (
     <Pressable
@@ -124,8 +251,13 @@ const TabItemButton: React.FC<TabItemButtonProps> = ({
       onPressOut={onPressOutHandler}
     >
       <Animated.View style={pressAnimStyle}>
-        <Animated.View style={iconAnimStyle}>
-          <Ionicons name={iconName} size={20} color={itemColor} />
+        <Animated.View style={[styles.iconStack, iconAnimStyle]}>
+          <Animated.View style={inactiveIconOpacityStyle}>
+            <Ionicons name={inactiveIconName} size={19} color={inactiveColor} />
+          </Animated.View>
+          <Animated.View style={[styles.activeIconOverlay, activeIconOpacityStyle]}>
+            <Ionicons name={activeIconName} size={19} color={activeColor} />
+          </Animated.View>
         </Animated.View>
       </Animated.View>
       <Animated.Text
@@ -134,10 +266,7 @@ const TabItemButton: React.FC<TabItemButtonProps> = ({
         numberOfLines={1}
         style={[
           styles.tabLabel,
-          {
-            color: itemColor,
-            fontWeight: isFocused ? '700' : '600',
-          },
+          { fontWeight: isFocused ? '700' : '600' },
           labelAnimStyle,
         ]}
       >
@@ -157,25 +286,136 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
   const theme = useTheme();
   const { currentLanguage } = useLanguage();
   const [barWidth, setBarWidth] = useState(0);
-  const pillTranslateX = useSharedValue(0);
 
-  const routes = state?.routes || [];
+  const pillTranslateX = useSharedValue(0);
+  const pillStretch = useSharedValue(0);
+  const pillLift = useSharedValue(0);
+  const isDragging = useSharedValue(0);
+  const pillProgress = useSharedValue(state?.index ?? 0);
+
+  const routes = useMemo(() => state?.routes || [], [state?.routes]);
   const numTabs = routes.length;
+  const activeIndex = typeof state?.index === 'number' ? state.index : 0;
   const tabWidth =
-    barWidth > 0 && numTabs > 0 ? (barWidth - TRACK_PADDING * 2) / numTabs : 0;
+    barWidth > 0 && numTabs > 0
+      ? (barWidth - BORDER_WIDTH * 2 - TRACK_PADDING * 2) / numTabs
+      : 0;
 
   useEffect(() => {
-    if (tabWidth > 0 && state?.index !== undefined) {
-      pillTranslateX.value = withSpring(state.index * tabWidth, {
-        damping: 20,
-        stiffness: 210,
-        mass: 0.78,
+    if (tabWidth > 0) {
+      const targetX = activeIndex * tabWidth;
+      pillTranslateX.value = withSpring(targetX, {
+        damping: 17,
+        stiffness: 205,
+        mass: 0.75,
       });
+      pillProgress.value = withSpring(activeIndex, {
+        damping: 17,
+        stiffness: 205,
+        mass: 0.75,
+      });
+      pillStretch.value = withSequence(
+        withTiming(0.08, { duration: 110 }),
+        withSpring(0, { damping: 14, stiffness: 220 })
+      );
+      pillLift.value = withSequence(
+        withTiming(1, { duration: 120 }),
+        withSpring(0, { damping: 14, stiffness: 200 })
+      );
     }
-  }, [state?.index, tabWidth, pillTranslateX]);
+  }, [activeIndex, tabWidth, pillTranslateX, pillProgress, pillStretch, pillLift]);
+
+  const selectTabByIndex = useCallback(
+    (index: number) => {
+      const route = routes[index];
+      if (!route) return;
+
+      let event = { defaultPrevented: false };
+      if (emitter?.emit) {
+        event = emitter.emit({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        });
+      } else if (navigation?.emit) {
+        event = navigation.emit({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        });
+      }
+
+      if (index !== activeIndex && !event?.defaultPrevented) {
+        if (typeof navigateToTab === 'function') {
+          navigateToTab(route.key);
+        } else if (navigation && typeof navigation.navigate === 'function') {
+          navigation.navigate(route.name);
+        }
+      }
+    },
+    [routes, emitter, navigation, activeIndex, navigateToTab]
+  );
+
+  const emitTabLongPress = useCallback(
+    (index: number) => {
+      const route = routes[index];
+      if (!route) return;
+      if (emitter?.emit) {
+        emitter.emit({
+          type: 'tabLongPress',
+          target: route.key,
+        });
+      } else if (navigation?.emit) {
+        navigation.emit({
+          type: 'tabLongPress',
+          target: route.key,
+        });
+      }
+    },
+    [routes, emitter, navigation]
+  );
+
+  const panGesture = useMemo(
+    () =>
+      buildPillPanGesture({
+        tabWidth,
+        numTabs,
+        activeIndex,
+        isDragging,
+        pillLift,
+        pillTranslateX,
+        pillProgress,
+        pillStretch,
+        selectTabByIndex,
+      }),
+    [
+      tabWidth,
+      numTabs,
+      activeIndex,
+      isDragging,
+      pillLift,
+      pillTranslateX,
+      pillProgress,
+      pillStretch,
+      selectTabByIndex,
+    ]
+  );
 
   const slidingPillStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: pillTranslateX.value }],
+    transform: [
+      { translateX: pillTranslateX.value },
+      { scaleX: 1 + pillStretch.value * 0.6 },
+      { scaleY: 1 + pillLift.value * 0.03 - pillStretch.value * 0.12 },
+    ],
+  }));
+
+  const glowHaloStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(pillLift.value, [0, 1], [0, 0.35]),
+    transform: [
+      { translateX: pillTranslateX.value },
+      { scaleX: 1.04 + pillStretch.value * 0.5 },
+      { scaleY: 1.04 },
+    ],
   }));
 
   const langKey =
@@ -186,8 +426,8 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
   };
 
   const bottomInset = Math.max(
-    (insets?.bottom || 0) + (Platform.OS === 'android' ? 10 : 6),
-    14
+    (insets?.bottom || 0) + (Platform.OS === 'android' ? 8 : 6),
+    12
   );
 
   return (
@@ -200,102 +440,83 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
         },
       ]}
     >
-      <View
-        onLayout={(e) => {
-          const w = e.nativeEvent.layout.width;
-          if (w > 0 && Math.abs(w - barWidth) > 0.5) {
-            setBarWidth(w);
-          }
-        }}
-        style={[
-          styles.pillContainer,
-          {
-            backgroundColor: theme.isDark
-              ? 'rgba(18, 32, 25, 0.96)'
-              : 'rgba(255, 255, 255, 0.97)',
-            borderColor: theme.isDark
-              ? 'rgba(74, 222, 128, 0.2)'
-              : 'rgba(27, 94, 32, 0.14)',
-          },
-        ]}
-      >
-        {/* Sliding Emerald Pill Indicator */}
-        {tabWidth > 0 && (
-          <Animated.View
-            style={[
-              styles.slidingPill,
-              {
-                width: tabWidth,
-                backgroundColor: theme.colors.primary,
-              },
-              slidingPillStyle,
-            ]}
-          />
-        )}
-
-        {/* Tab Items */}
-        {routes.map((route: any, index: number) => {
-          const isFocused = state.index === index;
-          const iconPair = TAB_ICONS[route.name] || {
-            active: 'ellipse',
-            inactive: 'ellipse-outline',
-          };
-          const iconName = isFocused ? iconPair.active : iconPair.inactive;
-          const label = getLabel(route);
-
-          const onPress = () => {
-            let event = { defaultPrevented: false };
-            if (emitter?.emit) {
-              event = emitter.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-            } else if (navigation?.emit) {
-              event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
+      <GestureDetector gesture={panGesture}>
+        <View
+          onLayout={(e) => {
+            const w = e.nativeEvent.layout.width;
+            if (w > 0 && Math.abs(w - barWidth) > 0.5) {
+              setBarWidth(w);
             }
-
-            if (!isFocused && !event?.defaultPrevented) {
-              if (typeof navigateToTab === 'function') {
-                navigateToTab(route.key);
-              } else if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate(route.name);
-              }
-            }
-          };
-
-          const onLongPress = () => {
-            if (emitter?.emit) {
-              emitter.emit({
-                type: 'tabLongPress',
-                target: route.key,
-              });
-            } else if (navigation?.emit) {
-              navigation.emit({
-                type: 'tabLongPress',
-                target: route.key,
-              });
-            }
-          };
-
-          return (
-            <TabItemButton
-              key={route.key || route.name}
-              activeColor="#FFFFFF"
-              iconName={iconName}
-              inactiveColor={theme.colors.tabIconDefault}
-              isFocused={isFocused}
-              label={label}
-              onLongPress={onLongPress}
-              onPress={onPress}
+          }}
+          style={[
+            styles.pillContainer,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.isDark
+                ? 'rgba(74, 222, 128, 0.22)'
+                : theme.colors.border,
+            },
+          ]}
+        >
+          {/* Ambient Glow Aura During Active Slide */}
+          {tabWidth > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.glowHalo,
+                {
+                  width: tabWidth,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(34, 197, 94, 0.35)'
+                    : 'rgba(21, 93, 43, 0.25)',
+                },
+                glowHaloStyle,
+              ]}
             />
-          );
-        })}
-      </View>
+          )}
+
+          {/* Sliding Emerald Pill Indicator */}
+          {tabWidth > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.slidingPill,
+                {
+                  width: tabWidth,
+                  backgroundColor: theme.colors.primary,
+                },
+                slidingPillStyle,
+              ]}
+            />
+          )}
+
+          {/* Tab Items */}
+          {routes.map((route: any, index: number) => {
+            const isFocused = activeIndex === index;
+            const iconPair = TAB_ICONS[route.name] || {
+              active: 'ellipse',
+              inactive: 'ellipse-outline',
+            };
+            const label = getLabel(route);
+
+            return (
+              <TabItemButton
+                key={route.key || route.name}
+                activeColor="#FFFFFF"
+                activeIconName={iconPair.active}
+                inactiveColor={theme.colors.tabIconDefault}
+                inactiveIconName={iconPair.inactive}
+                index={index}
+                isFocused={isFocused}
+                label={label}
+                pillProgress={pillProgress}
+                onLongPress={() => emitTabLongPress(index)}
+                onPress={() => selectTabByIndex(index)}
+              />
+            );
+          })}
+        </View>
+      </GestureDetector>
     </View>
   );
 };
@@ -308,41 +529,46 @@ const styles = StyleSheet.create({
     zIndex: 999,
   },
   pillContainer: {
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: BORDER_WIDTH,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: TRACK_PADDING,
     ...Platform.select({
       ios: {
         shadowColor: '#0E2914',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.16,
-        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 16,
       },
       android: {
-        elevation: 12,
+        elevation: 8,
       },
     }),
   },
+  glowHalo: {
+    position: 'absolute',
+    top: TRACK_PADDING,
+    bottom: TRACK_PADDING,
+    left: TRACK_PADDING,
+    borderRadius: 23,
+  },
   slidingPill: {
     position: 'absolute',
-    top: 5,
-    bottom: 5,
+    top: TRACK_PADDING,
+    bottom: TRACK_PADDING,
     left: TRACK_PADDING,
-    borderRadius: 27,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderRadius: 23,
     ...Platform.select({
       ios: {
-        shadowColor: '#1B5E20',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.32,
-        shadowRadius: 8,
+        shadowColor: '#155D2B',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.22,
+        shadowRadius: 5,
       },
       android: {
-        elevation: 5,
+        elevation: 2,
       },
     }),
   },
@@ -353,10 +579,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 2,
     paddingHorizontal: 2,
-    gap: 2,
+    gap: 1.5,
+  },
+  iconStack: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeIconOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
+    lineHeight: 13,
     letterSpacing: -0.15,
   },
 });

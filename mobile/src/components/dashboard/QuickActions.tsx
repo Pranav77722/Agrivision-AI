@@ -49,7 +49,7 @@ const ActionTile: React.FC<ActionTileProps> = ({
       </View>
       <View style={styles.textWrap}>
         <Text
-          numberOfLines={1}
+          numberOfLines={2}
           style={[styles.actionLabel, { color: theme.colors.textPrimary }]}
         >
           {title}
@@ -75,15 +75,15 @@ export const QuickActions: React.FC = () => {
       title: t('scanCrop'),
       subtitle: '133-Class ML',
       icon: 'camera' as const,
-      color: '#1B5E20',
-      bgColor: theme.isDark ? '#0B2918' : '#E3F5E4',
+      color: theme.isDark ? '#4ADE80' : '#155D2B',
+      bgColor: theme.isDark ? '#0B2918' : '#EAF7EB',
       onPress: () => router.push('/diagnosis/camera' as any),
     },
     {
       title: t('pestCheck'),
       subtitle: 'Insect Radar',
       icon: 'bug' as const,
-      color: '#DC2626',
+      color: theme.isDark ? '#F87171' : '#DC2626',
       bgColor: theme.isDark ? '#450A0A' : '#FEE2E2',
       onPress: () => router.push('/pest' as any),
     },
@@ -91,15 +91,15 @@ export const QuickActions: React.FC = () => {
       title: t('yieldPredict'),
       subtitle: 'Harvest Forecast',
       icon: 'trending-up' as const,
-      color: '#D97706',
-      bgColor: theme.isDark ? '#451A03' : '#FEF3C7',
+      color: theme.isDark ? '#F4B942' : '#D97706',
+      bgColor: theme.isDark ? '#451A03' : '#FEF6DF',
       onPress: () => router.push('/yield' as any),
     },
     {
       title: 'Kisan Advisor',
       subtitle: '24/7 Crop Help',
       icon: 'chatbubble-ellipses' as const,
-      color: '#8D5524',
+      color: theme.isDark ? '#D99B66' : '#8D5524',
       bgColor: theme.isDark ? '#331E0D' : '#F6ECE1',
       onPress: () => router.push('/assistant' as any),
     },
@@ -130,16 +130,18 @@ export const QuickActions: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 12,
+    marginVertical: 10,
   },
   sectionTitle: {
     fontSize: 16.5,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: -0.2,
     marginBottom: 10,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'stretch',
     marginHorizontal: -5,
   },
   gridCell: {
@@ -147,28 +149,32 @@ const styles = StyleSheet.create({
     padding: 5,
   },
   actionCard: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 13,
-    borderRadius: 16,
+    paddingVertical: 12,
+    borderRadius: 18,
     borderWidth: 1,
     gap: 10,
-    minHeight: 68,
+    minHeight: 78,
   },
   iconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
   textWrap: {
     flex: 1,
+    minWidth: 0,
   },
   actionLabel: {
     fontSize: 13.5,
     fontWeight: '700',
+    lineHeight: 17,
   },
   actionSub: {
     fontSize: 11,

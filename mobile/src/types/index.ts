@@ -138,8 +138,20 @@ export interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   audioUri?: string;
+  language?: string;
+  sourceTag?: string;
   timestamp: string;
   status?: 'sending' | 'sent' | 'error';
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  language: string;
+  preview: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface KnowledgeArticle {

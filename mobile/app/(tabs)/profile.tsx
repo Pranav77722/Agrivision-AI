@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,12 @@ import {
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Container } from '../../src/components/layout/Container';
 import { Card } from '../../src/components/ui/Card';
@@ -21,6 +27,7 @@ import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 import { Divider } from '../../src/components/ui/Divider';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { useAuthStore } from '../../src/store/authStore';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -41,6 +48,7 @@ export default function ProfileTabScreen() {
   const { t } = useTranslation(['profile', 'common']);
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const logout = useAuthStore((s) => s.logout);
@@ -56,6 +64,21 @@ export default function ProfileTabScreen() {
   const [editState, setEditState] = useState(user?.state || '');
   const [editAcres, setEditAcres] = useState(String(user?.totalAcres || 5));
   const [editCrops, setEditCrops] = useState<string[]>(user?.primaryCrops || ['Tomato', 'Wheat']);
+  const [segmentWidth, setSegmentWidth] = useState(0);
+  const themeSlideProgress = useSharedValue(theme.isDark ? 1 : 0);
+
+  useEffect(() => {
+    themeSlideProgress.value = withSpring(theme.isDark ? 1 : 0, {
+      damping: 18,
+      stiffness: 220,
+      mass: 0.75,
+    });
+  }, [theme.isDark, themeSlideProgress]);
+
+  const themeOptionWidth = segmentWidth > 16 ? (segmentWidth - 2 - 8 - 4) / 2 : 0;
+  const themeSegmentPillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: themeSlideProgress.value * (themeOptionWidth + 4) }],
+  }));
 
   const openEditModal = () => {
     setEditName(user?.fullName || '');
@@ -115,78 +138,107 @@ export default function ProfileTabScreen() {
     ]);
   };
 
+  const screenBg = theme.isDark ? theme.colors.background : '#F7F9F7';
+  const cardSurface = theme.isDark ? theme.colors.surface : '#FFFFFF';
+  const subtleBorder = theme.isDark ? theme.colors.border : '#DCE6DF';
+  const headingColor = theme.isDark ? theme.colors.textPrimary : '#18241C';
+  const subtextColor = theme.isDark ? theme.colors.textSecondary : '#536759';
+  const accentGreen = theme.isDark ? theme.colors.primary : '#14532D';
+
   return (
-    <SafeArea style={styles.safeArea}>
+    <SafeArea style={{ ...styles.safeArea, backgroundColor: screenBg }}>
       <View
         style={[
           styles.headerBar,
           {
-            backgroundColor: theme.colors.surface,
-            borderBottomColor: theme.colors.border,
+            backgroundColor: cardSurface,
+            borderBottomColor: subtleBorder,
           },
         ]}
       >
-        <Text style={[styles.screenTitle, { color: theme.colors.textPrimary }]}>
-          {t('profile:title')}
-        </Text>
-        <Text style={[styles.screenSubtitle, { color: theme.colors.textSecondary }]}>
-          {t('profile:subtitle')}
-        </Text>
+        <View style={styles.headerTextCol}>
+          <Text numberOfLines={1} style={[styles.screenTitle, { color: headingColor }]}>
+            {t('profile:title')}
+          </Text>
+          <Text numberOfLines={2} style={[styles.screenSubtitle, { color: subtextColor }]}>
+            {t('profile:subtitle')}
+          </Text>
+        </View>
+        <ThemeToggle size="sm" />
       </View>
 
-      <Container withTabBarOffset>
+      <Container
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom + 116, 128),
+        }}
+        style={{ backgroundColor: screenBg }}
+        withTabBarOffset
+      >
         {/* User Card */}
-        <Card style={styles.userCard}>
+        <Card style={[styles.userCard, { borderColor: subtleBorder }]}>
           <View style={styles.userRow}>
-            <Avatar name={user?.fullName || 'Kisan'} size={60} />
+            <Avatar name={user?.fullName || 'Kisan'} size={58} />
             <View style={styles.userInfo}>
-              <Text style={[styles.userName, { color: theme.colors.textPrimary }]}>
+              <Text style={[styles.userName, { color: headingColor }]}>
                 {user?.fullName || 'Kisan'}
               </Text>
-              <Text style={[styles.userPhone, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.userPhone, { color: subtextColor }]}>
                 {user?.email
                   ? `${user?.phoneNumber ? `${user.phoneNumber} • ` : ''}${user.email}`
                   : user?.phoneNumber || ''}
               </Text>
-              <Text style={[styles.userLocation, { color: theme.colors.primary }]}>
+              <Text style={[styles.userLocation, { color: accentGreen }]}>
                 {user?.village ? `${user.village}, ${user.district}, ${user.state}` : 'Pune, Maharashtra'}
               </Text>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.success, marginTop: 4 }}>
-                ✓ Firebase Authenticated • {historyCount} Scan{historyCount === 1 ? '' : 's'}
-              </Text>
+              <View
+                style={[
+                  styles.authBadgePill,
+                  { backgroundColor: theme.isDark ? '#0B2918' : '#E8F3EC' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.authBadgeText,
+                    { color: theme.isDark ? '#4ADE80' : '#14532D' },
+                  ]}
+                >
+                  ✓ Firebase Authenticated • {historyCount} Scan{historyCount === 1 ? '' : 's'}
+                </Text>
+              </View>
             </View>
             <TouchableOpacity
               accessibilityRole="button"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 8,
-                borderRadius: 10,
-                backgroundColor: theme.colors.primaryLight,
-              }}
+              style={[
+                styles.editProfileBtn,
+                {
+                  backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC',
+                  borderColor: theme.isDark ? '#27523A' : '#CFE3D6',
+                },
+              ]}
               onPress={openEditModal}
             >
-              <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
+              <Ionicons name="create-outline" size={18} color={accentGreen} />
             </TouchableOpacity>
           </View>
         </Card>
 
         {/* Farm Details Card */}
-        <Card title={t('profile:farmDetailsHeader')} style={styles.card}>
+        <Card title={t('profile:farmDetailsHeader')} style={[styles.card, { borderColor: subtleBorder }]}>
           <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.detailLabel, { color: subtextColor }]}>
               {t('profile:totalAcres')}
             </Text>
-            <Text style={[styles.detailValue, { color: theme.colors.textPrimary }]}>
+            <Text style={[styles.detailValue, { color: headingColor }]}>
               {t('profile:acresUnit', { count: user?.totalAcres || 5 })}
             </Text>
           </View>
           <Divider />
           <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.detailLabel, { color: subtextColor }]}>
               {t('profile:primaryCrops')}
             </Text>
-            <Text style={[styles.detailValue, { color: theme.colors.textPrimary }]}>
+            <Text numberOfLines={2} style={[styles.detailValue, { color: headingColor }]}>
               {user?.primaryCrops && user.primaryCrops.length > 0
                 ? user.primaryCrops.join(', ')
                 : 'Tomato, Soybean, Wheat'}
@@ -195,34 +247,103 @@ export default function ProfileTabScreen() {
         </Card>
 
         {/* Language Selection Card */}
-        <Card subtitle={t('profile:languageSubtitle')} title={t('profile:language')} style={styles.card}>
+        <Card subtitle={t('profile:languageSubtitle')} title={t('profile:language')} style={[styles.card, { borderColor: subtleBorder }]}>
           <LanguageSelector />
         </Card>
 
         {/* App Preferences (Theme & Notifications) */}
-        <Card title={t('profile:appPreferencesHeader')} style={styles.card}>
-          <View style={styles.prefRow}>
+        <Card title={t('profile:appPreferencesHeader')} style={[styles.card, { borderColor: subtleBorder }]}>
+          <View style={styles.themePrefBlock}>
             <View style={styles.prefLeft}>
               <Ionicons
                 name={theme.isDark ? 'moon' : 'sunny'}
-                size={22}
+                size={21}
                 color={theme.colors.primary}
               />
-              <View>
+              <View style={styles.prefTextCol}>
                 <Text style={[styles.prefTitle, { color: theme.colors.textPrimary }]}>
-                  {theme.isDark ? t('profile:themeDark') : t('profile:themeLight')}
+                  {t('profile:theme')}
                 </Text>
                 <Text style={[styles.prefSub, { color: theme.colors.textSecondary }]}>
-                  {t('profile:theme')}
+                  {theme.isDark ? t('profile:themeDark') : t('profile:themeLight')}
                 </Text>
               </View>
             </View>
-            <Switch
-              thumbColor="#FFFFFF"
-              trackColor={{ false: '#CBD5E1', true: theme.colors.primary }}
-              value={theme.isDark}
-              onValueChange={theme.toggleTheme}
-            />
+
+            <View
+              style={[
+                styles.themeModeSegment,
+                {
+                  backgroundColor: theme.colors.background,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+              onLayout={(e) => setSegmentWidth(e.nativeEvent.layout.width)}
+            >
+              {themeOptionWidth > 0 && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.themeModeActivePill,
+                    {
+                      width: themeOptionWidth,
+                      backgroundColor: accentGreen,
+                    },
+                    themeSegmentPillStyle,
+                  ]}
+                />
+              )}
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ selected: !theme.isDark }}
+                activeOpacity={0.8}
+                style={styles.themeModeBtn}
+                onPress={() => void theme.setThemeMode('light')}
+              >
+                <Ionicons
+                  color={!theme.isDark ? theme.colors.white : '#D97706'}
+                  name="sunny"
+                  size={15}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.themeModeBtnText,
+                    {
+                      color: !theme.isDark ? theme.colors.white : theme.colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {t('profile:themeLight')}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ selected: theme.isDark }}
+                activeOpacity={0.8}
+                style={styles.themeModeBtn}
+                onPress={() => void theme.setThemeMode('dark')}
+              >
+                <Ionicons
+                  color={theme.isDark ? theme.colors.white : theme.colors.textSecondary}
+                  name="moon"
+                  size={15}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.themeModeBtnText,
+                    {
+                      color: theme.isDark ? theme.colors.white : theme.colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {t('profile:themeDark')}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <Divider />
@@ -249,14 +370,21 @@ export default function ProfileTabScreen() {
         </Card>
 
         {/* Navigation Quick Links (Reports, Archive, AI Assistant) */}
-        <Card style={styles.card}>
+        <Card style={[styles.card, { borderColor: subtleBorder }]}>
           <TouchableOpacity
             style={styles.navLink}
             onPress={() => router.push('/archive' as any)}
           >
             <View style={styles.linkLeft}>
-              <Ionicons name="time-outline" size={20} color={theme.colors.textPrimary} />
-              <Text style={[styles.linkText, { color: theme.colors.textPrimary }]}>
+              <View
+                style={[
+                  styles.navIconBadge,
+                  { backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC' },
+                ]}
+              >
+                <Ionicons name="time-outline" size={18} color={accentGreen} />
+              </View>
+              <Text style={[styles.linkText, { color: headingColor }]}>
                 {t('profile:farmDetailsHeader')} Archive
               </Text>
             </View>
@@ -270,8 +398,15 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/reports' as any)}
           >
             <View style={styles.linkLeft}>
-              <Ionicons name="document-text-outline" size={20} color={theme.colors.textPrimary} />
-              <Text style={[styles.linkText, { color: theme.colors.textPrimary }]}>
+              <View
+                style={[
+                  styles.navIconBadge,
+                  { backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC' },
+                ]}
+              >
+                <Ionicons name="document-text-outline" size={18} color={accentGreen} />
+              </View>
+              <Text style={[styles.linkText, { color: headingColor }]}>
                 {t('common:download')} Reports
               </Text>
             </View>
@@ -290,7 +425,7 @@ export default function ProfileTabScreen() {
         />
 
         {/* About App Card with Logo */}
-        <Card style={styles.aboutCard}>
+        <Card style={[styles.aboutCard, { borderColor: subtleBorder }]}>
           <View style={styles.aboutRow}>
             <Image
               source={require('../../assets/logo.png')}
@@ -395,39 +530,47 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   screenTitle: {
-    fontSize: 22,
+    fontSize: 19.5,
     fontWeight: '800',
+    letterSpacing: -0.3,
   },
   screenSubtitle: {
-    fontSize: 13,
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  containerContent: {
-    paddingBottom: 110,
+    fontSize: 12.5,
+    marginTop: 2,
+    lineHeight: 16.5,
   },
   userCard: {
-    marginVertical: 10,
+    marginVertical: 8,
+    borderRadius: 18,
   },
   userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
   },
   userInfo: {
     flex: 1,
+    minWidth: 0,
   },
   userName: {
-    fontSize: 18,
+    fontSize: 17.5,
     fontWeight: '800',
   },
   userPhone: {
-    fontSize: 13,
+    fontSize: 12.5,
     marginTop: 2,
   },
   userLocation: {
@@ -435,21 +578,42 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 4,
   },
+  authBadgePill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginTop: 6,
+  },
+  authBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  editProfileBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
   card: {
-    marginVertical: 8,
+    marginVertical: 7,
+    borderRadius: 18,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 4,
   },
   detailLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
   },
   detailValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   prefRow: {
     flexDirection: 'row',
@@ -457,10 +621,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
+  themePrefBlock: {
+    paddingVertical: 6,
+    gap: 10,
+  },
   prefLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+  },
+  prefTextCol: {
     flex: 1,
   },
   prefTitle: {
@@ -471,6 +642,36 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
+  themeModeSegment: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 4,
+    position: 'relative',
+  },
+  themeModeActivePill: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 10,
+  },
+  themeModeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    zIndex: 2,
+  },
+  themeModeBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   navLink: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -480,7 +681,14 @@ const styles = StyleSheet.create({
   linkLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
+  },
+  navIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   linkText: {
     fontSize: 14,

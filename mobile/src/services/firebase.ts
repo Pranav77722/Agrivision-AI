@@ -33,6 +33,7 @@ import {
   DiagnosisRecord,
   UserProfile,
   ChatMessage,
+  ChatSession,
   FarmReport,
   SeverityClass,
 } from '../types';
@@ -118,6 +119,51 @@ export const COLLECTIONS = {
   CHATS: 'chats',
   REPORTS: 'reports',
 } as const;
+
+const CHAT_SESSIONS_CACHE_PREFIX = '@agrivision_chat_sessions_';
+const LEGACY_CHAT_SESSION_ID = 'legacy-chat-history';
+
+function sanitizeChatMessagesForStorage(messages: ChatMessage[]): ChatMessage[] {
+  return (messages || []).map((m) => ({
+    id: String(m.id || ''),
+    sender: m.sender === 'user' ? 'user' : 'assistant',
+    text: String(m.text || ''),
+    timestamp: String(m.timestamp || new Date().toISOString()),
+    ...(m.audioUri ? { audioUri: String(m.audioUri) } : {}),
+    ...(m.language ? { language: String(m.language) } : {}),
+    ...(m.sourceTag ? { sourceTag: String(m.sourceTag) } : {}),
+    ...(m.status ? { status: m.status } : {}),
+  }));
+}
+
+function getChatSessionsCacheKey(uid?: string | null): string {
+  return `${CHAT_SESSIONS_CACHE_PREFIX}${uid || 'guest'}`;
+}
+
+async function readCachedChatSessions(uid?: string | null): Promise<ChatSession[]> {
+  try {
+    const raw = await AsyncStorage.getItem(getChatSessionsCacheKey(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChatSession[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeCachedChatSessions(
+  uid: string | null | undefined,
+  sessions: ChatSession[]
+): Promise<void> {
+  try {
+    const sorted = [...sessions]
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .slice(0, 40);
+    await AsyncStorage.setItem(getChatSessionsCacheKey(uid), JSON.stringify(sorted));
+  } catch {
+    // Non-fatal local cache write error
+  }
+}
 
 function normalizeSeverity(raw: any, isHealthy: boolean): SeverityClass {
   if (isHealthy) return 'healthy';
@@ -425,13 +471,14 @@ export const firebaseDbService = {
     }
   },
 
-  // Save & load Chat Messages in Firestore under authenticated owner uid
+  // Save & load Chat Messages & Chat Sessions in Firestore under authenticated owner uid
   saveChatMessage: async (message: ChatMessage): Promise<boolean> => {
     const uid = auth.currentUser?.uid;
     if (!uid || !message?.id) return false;
     try {
+      const [cleanMessage] = sanitizeChatMessagesForStorage([message]);
       const docRef = doc(db, COLLECTIONS.CHATS, message.id);
-      await setDoc(docRef, { ...message, userId: uid }, { merge: true });
+      await setDoc(docRef, { ...cleanMessage, userId: uid }, { merge: true });
       return true;
     } catch (e) {
       console.warn('Firebase saveChatMessage fallback:', e);
@@ -453,13 +500,173 @@ export const firebaseDbService = {
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 3000)),
       ]);
       const items: ChatMessage[] = [];
-      snapshot.forEach((d) => items.push(d.data() as ChatMessage));
+      snapshot.forEach((d) => {
+        const data = d.data();
+        if (data?.docType !== 'session' && data?.sender && data?.text) {
+          items.push(data as ChatMessage);
+        }
+      });
       return items.sort(
         (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
       );
     } catch (e) {
       console.warn('Firebase getChats notice:', e);
       return [];
+    }
+  },
+
+  saveChatSession: async (session: ChatSession): Promise<boolean> => {
+    const uid = auth.currentUser?.uid;
+    if (!session?.id) return false;
+
+    const cleanSession: ChatSession = {
+      id: String(session.id),
+      title: String(session.title || 'Kisan AI Chat').slice(0, 120),
+      language: String(session.language || 'mr'),
+      preview: String(session.preview || '').slice(0, 180),
+      messages: sanitizeChatMessagesForStorage(session.messages),
+      createdAt: String(session.createdAt || new Date().toISOString()),
+      updatedAt: String(session.updatedAt || new Date().toISOString()),
+    };
+
+    const existing = await readCachedChatSessions(uid);
+    const mergedCache = [
+      cleanSession,
+      ...existing.filter((item) => item.id !== cleanSession.id),
+    ];
+    await writeCachedChatSessions(uid, mergedCache);
+
+    if (!uid) return true;
+    try {
+      const docRef = doc(db, COLLECTIONS.CHATS, cleanSession.id);
+      await setDoc(
+        docRef,
+        {
+          ...cleanSession,
+          docType: 'session',
+          userId: uid,
+        },
+        { merge: true }
+      );
+      return true;
+    } catch (e) {
+      console.warn('Firebase saveChatSession fallback:', e);
+      return false;
+    }
+  },
+
+  getChatSessions: async (count = 30): Promise<ChatSession[]> => {
+    const uid = auth.currentUser?.uid;
+    const cached = await readCachedChatSessions(uid);
+    if (!uid) {
+      return cached.slice(0, count);
+    }
+
+    try {
+      const q = query(
+        collection(db, COLLECTIONS.CHATS),
+        where('userId', '==', uid),
+        limit(80)
+      );
+      const snapshot = await Promise.race([
+        getDocs(q),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 3500)),
+      ]);
+
+      const remoteSessions: ChatSession[] = [];
+      const legacyMessages: ChatMessage[] = [];
+
+      snapshot.forEach((d) => {
+        const data = d.data() as Record<string, any>;
+        if (data?.docType === 'session' && Array.isArray(data.messages)) {
+          remoteSessions.push({
+            id: String(data.id || d.id),
+            title: String(data.title || 'Kisan AI Chat'),
+            language: String(data.language || 'mr'),
+            preview: String(data.preview || ''),
+            messages: sanitizeChatMessagesForStorage(data.messages as ChatMessage[]),
+            createdAt: String(data.createdAt || new Date().toISOString()),
+            updatedAt: String(data.updatedAt || data.createdAt || new Date().toISOString()),
+          });
+        } else if (data?.sender && data?.text) {
+          legacyMessages.push(data as ChatMessage);
+        }
+      });
+
+      if (legacyMessages.length > 0) {
+        const sortedLegacy = sanitizeChatMessagesForStorage(legacyMessages).sort(
+          (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+        );
+        const firstUserMsg = sortedLegacy.find((m) => m.sender === 'user');
+        const lastMsg = sortedLegacy[sortedLegacy.length - 1];
+        const rawTitle = firstUserMsg?.text || lastMsg?.text || 'Previous Chat History';
+        remoteSessions.push({
+          id: LEGACY_CHAT_SESSION_ID,
+          title: rawTitle.length > 52 ? `${rawTitle.slice(0, 52)}...` : rawTitle,
+          language: lastMsg?.language || 'mr',
+          preview: lastMsg?.text.slice(0, 96) || '',
+          messages: sortedLegacy,
+          createdAt: sortedLegacy[0]?.timestamp || new Date().toISOString(),
+          updatedAt: lastMsg?.timestamp || new Date().toISOString(),
+        });
+      }
+
+      const byId = new Map<string, ChatSession>();
+      for (const s of cached) {
+        byId.set(s.id, s);
+      }
+      for (const s of remoteSessions) {
+        const prev = byId.get(s.id);
+        const prevTime = prev ? new Date(prev.updatedAt || 0).getTime() : 0;
+        const nextTime = new Date(s.updatedAt || 0).getTime();
+        if (!prev || nextTime >= prevTime || s.messages.length >= prev.messages.length) {
+          byId.set(s.id, s);
+        }
+      }
+
+      const merged = Array.from(byId.values()).sort(
+        (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+      );
+      await writeCachedChatSessions(uid, merged);
+      return merged.slice(0, count);
+    } catch (e) {
+      console.warn('Firebase getChatSessions notice:', e);
+      return cached.slice(0, count);
+    }
+  },
+
+  deleteChatSession: async (sessionId: string): Promise<boolean> => {
+    const uid = auth.currentUser?.uid;
+    if (!sessionId) return false;
+
+    const cached = await readCachedChatSessions(uid);
+    await writeCachedChatSessions(
+      uid,
+      cached.filter((item) => item.id !== sessionId)
+    );
+
+    if (!uid) return true;
+    try {
+      if (sessionId === LEGACY_CHAT_SESSION_ID) {
+        const q = query(
+          collection(db, COLLECTIONS.CHATS),
+          where('userId', '==', uid),
+          limit(100)
+        );
+        const snapshot = await getDocs(q);
+        await Promise.all(
+          snapshot.docs
+            .filter((d) => d.data()?.docType !== 'session')
+            .map((d) => deleteDoc(doc(db, COLLECTIONS.CHATS, d.id)))
+        );
+        return true;
+      }
+
+      await deleteDoc(doc(db, COLLECTIONS.CHATS, sessionId));
+      return true;
+    } catch (e) {
+      console.warn('Firebase deleteChatSession notice:', e);
+      return false;
     }
   },
 

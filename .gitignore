@@ -40,6 +40,8 @@ build/
 ml/models/weights/
 ml/datasets/raw/
 ml/datasets/processed/
+data/
+*.zip
 
 # IDE
 .vscode/
@@ -73,6 +75,7 @@ backend/uploads/
 !logo/*.png
 !mobile/assets/*.png
 !mobile/assets/**/*.png
+!Tomato Leaf/*.jpg
 
 # Misc
 *.egg-info/

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-nativ
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
+import { ThemeToggle } from '../common/ThemeToggle';
 
 interface HeaderProps {
   title: string;
@@ -10,6 +11,7 @@ interface HeaderProps {
   showBack?: boolean;
   onBack?: () => void;
   rightElement?: React.ReactNode;
+  showThemeToggle?: boolean;
   style?: ViewStyle;
 }
 
@@ -19,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   showBack = false,
   onBack,
   rightElement,
+  showThemeToggle = true,
   style,
 }) => {
   const theme = useTheme();
@@ -73,7 +76,12 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </View>
       </View>
-      {rightElement && <View style={styles.rightContainer}>{rightElement}</View>}
+      {(rightElement || showThemeToggle) && (
+        <View style={styles.rightContainer}>
+          {!rightElement && showThemeToggle && <ThemeToggle size="sm" />}
+          {rightElement}
+        </View>
+      )}
     </View>
   );
 };
@@ -110,6 +118,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
 });
 

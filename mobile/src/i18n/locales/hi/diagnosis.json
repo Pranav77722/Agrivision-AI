@@ -13,6 +13,7 @@
   "treatmentTitle": "उपचार और उपाय",
   "cropType": "फसल का प्रकार",
   "selectCrop": "फसल चुनें",
+  "comingSoon": "जल्द आ रहा है",
   "crops": {
     "auto": "ऑटो पहचान (ML)",
     "tomato": "टमाटर",

@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Container } from '../../src/components/layout/Container';
 import { Card } from '../../src/components/ui/Card';
 import { Input } from '../../src/components/ui/Input';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { knowledgeService, REAL_KNOWLEDGE_ARTICLES } from '../../src/services/knowledgeService';
 import { KnowledgeArticle } from '../../src/types';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -24,6 +26,7 @@ import { useTheme } from '../../src/hooks/useTheme';
 export default function KnowledgeTabScreen() {
   const { t } = useTranslation(['knowledge', 'common']);
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [articles, setArticles] = useState<KnowledgeArticle[]>(REAL_KNOWLEDGE_ARTICLES);
@@ -94,36 +97,48 @@ export default function KnowledgeTabScreen() {
     }
   };
 
+  const screenBg = theme.isDark ? theme.colors.background : '#F7F9F7';
+  const cardSurface = theme.isDark ? theme.colors.surface : '#FFFFFF';
+  const subtleBorder = theme.isDark ? theme.colors.border : '#DCE6DF';
+  const headingColor = theme.isDark ? theme.colors.textPrimary : '#18241C';
+  const subtextColor = theme.isDark ? theme.colors.textSecondary : '#536759';
+  const accentGreen = theme.isDark ? theme.colors.primary : '#14532D';
+
   return (
-    <SafeArea style={styles.safeArea}>
+    <SafeArea style={{ ...styles.safeArea, backgroundColor: screenBg }}>
       <View
         style={[
           styles.headerBar,
           {
-            backgroundColor: theme.colors.surface,
-            borderBottomColor: theme.colors.border,
+            backgroundColor: cardSurface,
+            borderBottomColor: subtleBorder,
           },
         ]}
       >
-        <View>
-          <Text style={[styles.screenTitle, { color: theme.colors.textPrimary }]}>
+        <View style={styles.headerTextCol}>
+          <Text numberOfLines={1} style={[styles.screenTitle, { color: headingColor }]}>
             {t('knowledge:title', { defaultValue: 'Agricultural Knowledge Base' })}
           </Text>
-          <Text style={[styles.screenSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text numberOfLines={2} style={[styles.screenSubtitle, { color: subtextColor }]}>
             Verified research guides from ICAR, KVK & Krishi Vibhag
           </Text>
         </View>
+        <ThemeToggle size="sm" />
       </View>
 
       <Container
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom + 116, 128),
+        }}
         refreshing={refreshing}
+        style={{ backgroundColor: screenBg }}
         withTabBarOffset
         onRefresh={onRefresh}
       >
         {/* Search Bar */}
         <Input
           containerStyle={styles.searchInput}
-          leftIcon={<Ionicons name="search" size={20} color={theme.colors.textSecondary} />}
+          leftIcon={<Ionicons name="search" size={19} color={subtextColor} />}
           placeholder={t('knowledge:searchPlaceholder', { defaultValue: 'Search pests, diseases, fertilizers...' })}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -144,8 +159,8 @@ export default function KnowledgeTabScreen() {
                 style={[
                   styles.categoryChip,
                   {
-                    backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
-                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: isSelected ? accentGreen : cardSurface,
+                    borderColor: isSelected ? accentGreen : subtleBorder,
                   },
                 ]}
                 onPress={() => setSelectedCategory(cat.id)}
@@ -153,12 +168,12 @@ export default function KnowledgeTabScreen() {
                 <Ionicons
                   name={cat.icon}
                   size={16}
-                  color={isSelected ? '#FFFFFF' : theme.colors.textSecondary}
+                  color={isSelected ? '#FFFFFF' : accentGreen}
                 />
                 <Text
                   style={[
                     styles.categoryChipText,
-                    { color: isSelected ? '#FFFFFF' : theme.colors.textPrimary },
+                    { color: isSelected ? '#FFFFFF' : headingColor },
                   ]}
                 >
                   {cat.label}
@@ -170,21 +185,47 @@ export default function KnowledgeTabScreen() {
 
         {/* Section Header */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
+          <Text style={[styles.sectionTitle, { color: headingColor }]}>
             {t('knowledge:featuredArticles', { defaultValue: 'Verified Agronomic Guides' })}
           </Text>
-          <Text style={[styles.articleCount, { color: theme.colors.textSecondary }]}>
-            {filteredArticles.length} guides
-          </Text>
+          <View
+            style={[
+              styles.countBadgePill,
+              { backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC' },
+            ]}
+          >
+            <Text style={[styles.articleCount, { color: theme.isDark ? '#4ADE80' : '#14532D' }]}>
+              {filteredArticles.length} guides
+            </Text>
+          </View>
         </View>
 
         {filteredArticles.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="document-text-outline" size={40} color={theme.colors.textMuted} />
-            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+          <View
+            style={[
+              styles.emptyCard,
+              {
+                backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC',
+                borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.emptyIconCircle,
+                { backgroundColor: theme.isDark ? '#14532D' : '#FFFFFF' },
+              ]}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={26}
+                color={theme.isDark ? '#4ADE80' : '#14532D'}
+              />
+            </View>
+            <Text style={[styles.emptyText, { color: subtextColor }]}>
               {t('knowledge:noBookmarks', { defaultValue: 'No articles found matching your query.' })}
             </Text>
-          </Card>
+          </View>
         ) : (
           filteredArticles.map((article) => (
             <TouchableOpacity
@@ -192,7 +233,7 @@ export default function KnowledgeTabScreen() {
               activeOpacity={0.88}
               onPress={() => setActiveArticle(article)}
             >
-              <Card style={styles.articleCard}>
+              <Card style={[styles.articleCard, { borderColor: subtleBorder }]}>
                 <View style={styles.articleHeader}>
                   <View style={styles.badgeRow}>
                     <Badge
@@ -204,15 +245,22 @@ export default function KnowledgeTabScreen() {
                         style={[
                           styles.authorityPill,
                           {
-                            backgroundColor: theme.isDark ? '#064E3B' : '#DCFCE7',
-                            borderColor: theme.isDark ? '#065F46' : '#86EFAC',
+                            backgroundColor: theme.isDark ? '#0B2918' : '#E8F3EC',
+                            borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
                           },
                         ]}
                       >
-                        <Ionicons name="shield-checkmark" size={11} color="#15803D" />
+                        <Ionicons
+                          name="shield-checkmark"
+                          size={11}
+                          color={theme.isDark ? '#4ADE80' : '#14532D'}
+                        />
                         <Text
                           numberOfLines={1}
-                          style={[styles.authorityText, { color: '#15803D' }]}
+                          style={[
+                            styles.authorityText,
+                            { color: theme.isDark ? '#4ADE80' : '#14532D' },
+                          ]}
                         >
                           {article.sourceAuthority}
                         </Text>
@@ -226,18 +274,18 @@ export default function KnowledgeTabScreen() {
                   >
                     <Ionicons
                       name={article.isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                      size={22}
-                      color={article.isBookmarked ? theme.colors.primary : theme.colors.textMuted}
+                      size={21}
+                      color={article.isBookmarked ? accentGreen : theme.colors.textMuted}
                     />
                   </TouchableOpacity>
                 </View>
 
-                <Text style={[styles.articleTitle, { color: theme.colors.textPrimary }]}>
+                <Text style={[styles.articleTitle, { color: headingColor }]}>
                   {article.title}
                 </Text>
                 <Text
                   numberOfLines={3}
-                  style={[styles.articleSummary, { color: theme.colors.textSecondary }]}>
+                  style={[styles.articleSummary, { color: subtextColor }]}>
                   {article.summary}
                 </Text>
 
@@ -256,7 +304,7 @@ export default function KnowledgeTabScreen() {
                       </Text>
                     )}
                   </View>
-                  <Text style={[styles.readLink, { color: theme.colors.primary }]}>
+                  <Text style={[styles.readLink, { color: accentGreen }]}>
                     Read Guide →
                   </Text>
                 </View>
@@ -377,62 +425,77 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   screenTitle: {
-    fontSize: 20,
+    fontSize: 19.5,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   screenSubtitle: {
     fontSize: 12.5,
-    marginTop: 3,
-    lineHeight: 17,
+    marginTop: 2,
+    lineHeight: 16.5,
   },
   containerContent: {
     paddingBottom: 110,
   },
   searchInput: {
-    marginTop: 12,
+    marginTop: 2,
     marginBottom: 8,
   },
   categoryScroll: {
     gap: 8,
-    paddingVertical: 4,
-    paddingBottom: 8,
+    paddingVertical: 2,
+    paddingBottom: 6,
   },
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingVertical: 9,
+    borderRadius: 999,
     borderWidth: 1,
   },
   categoryChipText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  countBadgePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   articleCount: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   articleCard: {
     marginBottom: 12,
+    borderRadius: 18,
     padding: 16,
   },
   articleHeader: {
@@ -500,12 +563,26 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     alignItems: 'center',
-    padding: 32,
-    gap: 8,
+    justifyContent: 'center',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    gap: 10,
+  },
+  emptyIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: 13.5,
+    lineHeight: 19,
     textAlign: 'center',
+    fontWeight: '500',
   },
 
   // Reader Modal Styles

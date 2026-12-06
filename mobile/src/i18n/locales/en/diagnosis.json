@@ -13,6 +13,7 @@
   "treatmentTitle": "Recommended Treatments",
   "cropType": "Crop Type",
   "selectCrop": "Select Crop Species",
+  "comingSoon": "Coming Soon",
   "crops": {
     "auto": "Auto Detect (ML)",
     "tomato": "Tomato",

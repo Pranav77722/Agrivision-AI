@@ -147,6 +147,7 @@ Agrivision-AI/
 │   └── package.json, app.json, LICENSE
 ├── ml/                          # Offline training & evaluation scripts (`ml/training/`, `ml/models/weights/`)
 ├── docs/                        # Architecture, schema & deployment references
+├── Tomato Leaf/                 # Sample tomato leaf test images (bacterial spot, leaf mold, powdery mildew)
 ├── firestore.rules, storage.rules, firebase.json
 └── Agrivision-AI-Plus-v1.0.0.apk
 ```
@@ -191,6 +192,74 @@ cd mobile/android
 ./gradlew assembleRelease --no-daemon
 # Output: mobile/android/app/build/outputs/apk/release/app-release.apk
 ```
+
+---
+
+## 🍅 Tomato Leaf Disease Reference & Test Images
+
+Field pathology notes and reference imagery for **Tomato leaf diseases** documented by **[Purdue University Agriculture — Southwest Purdue Agricultural Program (SWPAP)](https://ag.purdue.edu/department/arge/swpap/tomato-diseases.html)** (reference source: [`tomato-diseases.html`](https://ag.purdue.edu/department/arge/swpap/tomato-diseases.html)).
+
+### Sample Test Images (`Tomato Leaf/`)
+
+Three Purdue reference leaf disease images are bundled in [`Tomato Leaf/`](Tomato%20Leaf/) for testing the scanner and leaf pathology pipeline:
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="Tomato%20Leaf/bacterial-spot-of-tomato-1.jpg">
+        <img src="Tomato%20Leaf/bacterial-spot-of-tomato-1.jpg" width="240" alt="Bacterial spot of tomato leaf" />
+      </a>
+      <br />
+      <strong>Bacterial Spot</strong><br />
+      <a href="Tomato%20Leaf/bacterial-spot-of-tomato-1.jpg"><code>bacterial-spot-of-tomato-1.jpg</code></a>
+      <br /><sub>Small dark necrotic lesions with coalescing yellow chlorosis</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="Tomato%20Leaf/cercospora-leaf-mold-1.jpg">
+        <img src="Tomato%20Leaf/cercospora-leaf-mold-1.jpg" width="240" alt="Cercospora leaf mold of tomato leaf" />
+      </a>
+      <br />
+      <strong>Cercospora Leaf Mold</strong><br />
+      <a href="Tomato%20Leaf/cercospora-leaf-mold-1.jpg"><code>cercospora-leaf-mold-1.jpg</code></a>
+      <br /><sub>Larger chlorotic-to-necrotic lesions with diffuse yellow margins</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="Tomato%20Leaf/powdery-mildew-of-tomato-7.jpg">
+        <img src="Tomato%20Leaf/powdery-mildew-of-tomato-7.jpg" width="240" alt="Powdery mildew of tomato leaf" />
+      </a>
+      <br />
+      <strong>Powdery Mildew</strong><br />
+      <a href="Tomato%20Leaf/powdery-mildew-of-tomato-7.jpg"><code>powdery-mildew-of-tomato-7.jpg</code></a>
+      <br /><sub>White talc-like fungal colonies across upper leaf surfaces</sub>
+    </td>
+  </tr>
+</table>
+
+### Tomato Foliar Disease Diagnostic Guide (Purdue SWPAP)
+
+| Disease | Key Foliar & Diagnostic Symptoms | Typical Environment / Notes |
+|---|---|---|
+| **Bacterial Spot** | Water-soaked dark lesions; leaf chlorosis develops when multiple lesions occur close together (*Xanthomonas perforans* can perforate leaves); scab-like fruit lesions | Field tomatoes; copper resistance is a major management factor |
+| **Bacterial Speck** | Small leaf lesions each surrounded by a distinct chlorotic halo; smaller fruit lesions than bacterial spot | Prefers cooler weather than bacterial spot; often early-season in fields |
+| **Bacterial Canker** | Marginal leaf necrosis and chlorosis ("firing"); systemic internal vascular discoloration in lower stems; optional bird's-eye spots on fruit | Field and greenhouse tomatoes; causes severe stunting in greenhouses |
+| **Cercospora Leaf Mold** | Relatively large chlorotic lesions with diffuse margins that turn necrotic; **dark or black sporulation** on leaf underside | Increasingly frequent in high tunnels (tropical/subtropical origin) |
+| **Leaf Mold** | Chlorotic upper-leaf lesions with indistinct borders paired with **olive-green sporulation** on the leaf underside | Primarily greenhouse and high tunnel production |
+| **Powdery Mildew** | White, talc-like fungal lesions across leaves, stems, and flower sepals | More common in greenhouses or high tunnels than open fields |
+| **Early Blight** | Concentric **ring / bull's-eye lesions** (often restricted by veins and cracked) appearing first on older lower leaves, plus petiole lesions | Very common in open fields; plants appear to decline from the ground up |
+| **Septoria Leaf Spot** | Medium-brown circular lesions on older lower leaves with gray centers, chlorotic margins, and tiny **dark pycnidia** visible in lesion centers (10× hand lens) | Very common field tomato disease |
+| **Late Blight** | Rapidly expanding necrotic leaf lesions ringed with a **white cast / white sporulation**; soft brown lesions on fruit | Spreads quickly when present; requires rapid targeted fungicide action |
+| **Gray Mold** | Light-brown or gray leaf lesions (often on leaf margins, sometimes with rings) covered by **gray mold sporulation**; dark stem lesions; "ghost lesions" on fruit | Common in humid high tunnels and greenhouses |
+| **Target Spot** | Concentric ring-structured lesions on foliage | Less common; causal fungus can affect multiple crops |
+| **Tomato Spotted Wilt Virus (TSWV)** | Necrotic ring-spot leaf lesions, chlorosis, plant stunting/wilting, and discolored fruit | Transmitted by **thrips**; often linked to growing tomatoes near ornamental flower plugs |
+
+<details>
+<summary>Other Tomato Disorders &amp; Non-Foliar Lookalikes Listed in Purdue SWPAP</summary>
+
+- **Stem & Soilborne Fungal Diseases:** **Fusarium wilt** (one-sided wilt and higher stem vascular discoloration), **Fusarium crown & root rot** (whole-plant wilt, stem-base canker, lower 1–2 in. vascular discoloration), **Southern blight** (sudden wilt with soil-line lesions bearing light-to-dark brown sclerotia), **White mold / Timber rot** (dry brittle stems with dark irregular sclerotia and white mold, common in greenhouses), **Pith necrosis** (dark irregular stem lesions and chambered pith).
+- **Fruit Diseases:** **Anthracnose** (sunken lesions with orange sporulation on overripe fruit near soil), **Buckeye rot** (dark concentric necrosis on processing tomato fruit).
+- **Non-Infectious / Abiotic Disorders:** **Blossom-end rot** (leathery brown lesion at fruit base), **Ethylene phytotoxicity** (branch epinasty from faulty greenhouse heaters), **Intumescence** (bumpy leaf/underside growths in greenhouses or growth chambers), **Leaf roll** (stress or varietal trait), **Walnut allelopathy** (wilting near black walnut tree roots), **Zippering** (fruit surface scar caused by adhering flower parts).
+
+</details>
 
 ---
 

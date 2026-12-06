@@ -13,6 +13,7 @@
   "treatmentTitle": "उपचार आणि उपाययोजना",
   "cropType": "पिकाचा प्रकार",
   "selectCrop": "पीक निवडा",
+  "comingSoon": "लवकरच येत आहे",
   "crops": {
     "auto": "स्वयंचलित ओळख (ML)",
     "tomato": "टोमॅटो",

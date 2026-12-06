@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Button } from '../../src/components/ui/Button';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { useTheme } from '../../src/hooks/useTheme';
 
 const { width } = Dimensions.get('window');
@@ -78,7 +79,10 @@ export default function WelcomeScreen() {
           </Text>
         </View>
 
-        <LanguageSelector compact />
+        <View style={styles.headerActions}>
+          <ThemeToggle size="sm" />
+          <LanguageSelector compact />
+        </View>
       </View>
 
       <FlatList
@@ -179,6 +183,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   logoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

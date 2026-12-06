@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Input } from '../../src/components/ui/Input';
 import { Button } from '../../src/components/ui/Button';
+import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { authService } from '../../src/services/authService';
 import { useTheme } from '../../src/hooks/useTheme';
 
@@ -42,16 +43,19 @@ export default function ForgotPasswordScreen() {
   return (
     <SafeArea style={styles.safeArea}>
       <View style={styles.container}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={styles.backBtn}
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace('/(auth)/login' as any)
-          }
-        >
-          <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.backBtn}
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace('/(auth)/login' as any)
+            }
+          >
+            <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
+          </TouchableOpacity>
+          <ThemeToggle size="sm" />
+        </View>
 
         <View style={styles.header}>
           <View style={[styles.iconBox, { backgroundColor: theme.colors.primaryLight }]}>
@@ -122,6 +126,11 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 24,
     paddingVertical: 12,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   backBtn: {
     paddingVertical: 8,

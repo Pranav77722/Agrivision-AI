@@ -8,34 +8,34 @@ export interface ShadowStyle {
 
 export const getShadows = (isDark: boolean): ShadowStyle => {
   const shadowColor = isDark ? '#000000' : '#0E2914';
-  const shadowOpacity = isDark ? 0.42 : 0.08;
+  const shadowOpacity = isDark ? 0.36 : 0.05;
 
   if (Platform.OS === 'android') {
     return {
-      sm: { elevation: 2 },
-      md: { elevation: 5 },
-      lg: { elevation: 9 },
+      sm: { elevation: 1 },
+      md: { elevation: 3 },
+      lg: { elevation: 6 },
     };
   }
 
   return {
     sm: {
       shadowColor,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOffset: { width: 0, height: 1 },
       shadowOpacity,
       shadowRadius: 4,
     },
     md: {
       shadowColor,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: shadowOpacity * 1.25,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: shadowOpacity * 1.3,
       shadowRadius: 8,
     },
     lg: {
       shadowColor,
-      shadowOffset: { width: 0, height: 8 },
+      shadowOffset: { width: 0, height: 6 },
       shadowOpacity: shadowOpacity * 1.5,
-      shadowRadius: 16,
+      shadowRadius: 14,
     },
   };
 };
