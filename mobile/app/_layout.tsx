@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -8,6 +8,7 @@ import * as SystemUI from 'expo-system-ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nextProvider } from 'react-i18next';
+import { useReducedMotion } from 'react-native-reanimated';
 import i18n, { initI18n } from '../src/i18n';
 import { useThemeStore } from '../src/store/themeStore';
 import { useLanguageStore } from '../src/store/languageStore';
@@ -30,6 +31,8 @@ const queryClient = new QueryClient({
 
 function RootNavigation() {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  const appCaptureRef = useRef<ComponentRef<typeof View> | null>(null);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.colors.background).catch(() => {});
@@ -62,40 +65,54 @@ function RootNavigation() {
   return (
     <ThemeProvider value={navTheme}>
       <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.colors.background },
-            animation: 'slide_from_right',
-          }}
+        <View
+          ref={appCaptureRef}
+          collapsable={false}
+          style={{ flex: 1, backgroundColor: theme.colors.background }}
         >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="diagnosis/camera"
-            options={{
-              animation: 'fade',
-              contentStyle: { backgroundColor: '#000000' },
+          <StatusBar animated style={theme.isDark ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: theme.colors.background },
+              animation: 'slide_from_right',
             }}
-          />
-          <Stack.Screen name="diagnosis/preview" />
-          <Stack.Screen name="diagnosis/results" />
-          <Stack.Screen name="diagnosis/[id]" />
-          <Stack.Screen name="ensemble/index" />
-          <Stack.Screen name="pest/index" />
-          <Stack.Screen name="severity/index" />
-          <Stack.Screen name="explainability/index" />
-          <Stack.Screen name="yield/index" />
-          <Stack.Screen name="recommendations/[id]" />
-          <Stack.Screen name="assistant/index" />
-          <Stack.Screen name="reports/index" />
-          <Stack.Screen name="archive/index" />
-          <Stack.Screen name="settings/language" />
-          <Stack.Screen name="settings/theme" />
-        </Stack>
-        <ThemeTransitionOverlay />
+          >
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="diagnosis/camera"
+              options={{
+                animation: 'fade',
+                contentStyle: { backgroundColor: '#000000' },
+              }}
+            />
+            <Stack.Screen name="diagnosis/preview" />
+            <Stack.Screen name="diagnosis/results" />
+            <Stack.Screen name="diagnosis/[id]" />
+            <Stack.Screen name="ensemble/index" />
+            <Stack.Screen name="pest/index" />
+            <Stack.Screen name="severity/index" />
+            <Stack.Screen name="explainability/index" />
+            <Stack.Screen name="yield/index" />
+            <Stack.Screen name="recommendations/[id]" />
+            <Stack.Screen
+              name="assistant/index"
+              options={{
+                animation: reducedMotion ? 'none' : 'fade_from_bottom',
+                animationDuration: 280,
+                gestureEnabled: true,
+                fullScreenGestureEnabled: true,
+              }}
+            />
+            <Stack.Screen name="reports/index" />
+            <Stack.Screen name="archive/index" />
+            <Stack.Screen name="settings/language" />
+            <Stack.Screen name="settings/theme" />
+          </Stack>
+        </View>
+        <ThemeTransitionOverlay captureTargetRef={appCaptureRef} />
       </View>
     </ThemeProvider>
   );

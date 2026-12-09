@@ -18,6 +18,11 @@ import { Card } from '../../src/components/ui/Card';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState } from '../../src/components/common/EmptyState';
+import {
+  AnimatedTabPane,
+  SlidingUnderline,
+  useChipRects,
+} from '../../src/components/common/TabTransition';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useAuthStore } from '../../src/store/authStore';
 import { useReportStore } from '../../src/store/reportStore';
@@ -40,6 +45,8 @@ export default function RecommendationsScreen() {
   );
   const busyReportId = useReportStore((s) => s.busyId);
   const [activeTab, setActiveTab] = useState<RecTab>('organic');
+  const [tabDirection, setTabDirection] = useState(0);
+  const { chipRects, registerChipLayout } = useChipRects();
 
   const diagnosis =
     history.find((item) => item.id === id) || currentDiagnosis || null;
@@ -84,6 +91,14 @@ export default function RecommendationsScreen() {
     { id: 'cultural', label: t('recommendations:tabs.cultural'), icon: 'construct-outline' },
     { id: 'safety', label: t('recommendations:tabs.safety'), icon: 'shield-outline' },
   ];
+
+  const handleSelectTab = (nextTab: RecTab) => {
+    if (nextTab === activeTab) return;
+    const prevIdx = tabs.findIndex((item) => item.id === activeTab);
+    const nextIdx = tabs.findIndex((item) => item.id === nextTab);
+    setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+    setActiveTab(nextTab);
+  };
 
   return (
     <SafeArea style={styles.safeArea}>
@@ -147,95 +162,108 @@ export default function RecommendationsScreen() {
 
         {/* Segmented Tab Bar */}
         <ScrollView horizontal contentContainerStyle={styles.tabScroll} showsHorizontalScrollIndicator={false}>
-          {tabs.map((tab) => {
-            const isSelected = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                activeOpacity={0.8}
-                style={[
-                  styles.tabChip,
-                  {
-                    backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
-                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                  },
-                ]}
-                onPress={() => setActiveTab(tab.id)}
-              >
-                <Ionicons
-                  name={tab.icon}
-                  size={16}
-                  color={isSelected ? '#FFFFFF' : theme.colors.textSecondary}
-                />
-                <Text
+          <View style={styles.tabTrackRow}>
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isSelected }}
+                  activeOpacity={0.8}
                   style={[
-                    styles.tabChipText,
-                    { color: isSelected ? '#FFFFFF' : theme.colors.textPrimary },
+                    styles.tabChip,
+                    {
+                      backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
+                      borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                    },
                   ]}
+                  onLayout={registerChipLayout(tab.id)}
+                  onPress={() => handleSelectTab(tab.id)}
                 >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Ionicons
+                    name={tab.icon}
+                    size={16}
+                    color={isSelected ? '#FFFFFF' : theme.colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.tabChipText,
+                      { color: isSelected ? '#FFFFFF' : theme.colors.textPrimary },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <SlidingUnderline
+              activeRect={chipRects[activeTab]}
+              bottomOffset={4}
+              color={theme.colors.primary}
+              height={3}
+            />
+          </View>
         </ScrollView>
 
         {/* Tab Content Display */}
-        {activeTab === 'organic' && (
-          <Card title={t('recommendations:organicHeader')} style={styles.contentCard}>
-            {rec.organic.map((item, idx) => (
-              <View key={idx} style={styles.listItem}>
-                <Ionicons name="leaf" size={18} color={theme.colors.success} />
-                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
-              </View>
-            ))}
-          </Card>
-        )}
+        <AnimatedTabPane direction={tabDirection} paneKey={activeTab}>
+          {activeTab === 'organic' && (
+            <Card title={t('recommendations:organicHeader')} style={styles.contentCard}>
+              {rec.organic.map((item, idx) => (
+                <View key={idx} style={styles.listItem}>
+                  <Ionicons name="leaf" size={18} color={theme.colors.success} />
+                  <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
 
-        {activeTab === 'chemical' && (
-          <Card title={t('recommendations:chemicalHeader')} style={styles.contentCard}>
-            {rec.chemical.map((item, idx) => (
-              <View key={idx} style={styles.listItem}>
-                <Ionicons name="flask" size={18} color={theme.colors.danger} />
-                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
-              </View>
-            ))}
-          </Card>
-        )}
+          {activeTab === 'chemical' && (
+            <Card title={t('recommendations:chemicalHeader')} style={styles.contentCard}>
+              {rec.chemical.map((item, idx) => (
+                <View key={idx} style={styles.listItem}>
+                  <Ionicons name="flask" size={18} color={theme.colors.danger} />
+                  <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
 
-        {activeTab === 'cultural' && (
-          <Card title={t('recommendations:culturalHeader')} style={styles.contentCard}>
-            {rec.cultural.map((item, idx) => (
-              <View key={idx} style={styles.listItem}>
-                <Ionicons name="hand-left" size={18} color={theme.colors.warning} />
-                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
-              </View>
-            ))}
-          </Card>
-        )}
+          {activeTab === 'cultural' && (
+            <Card title={t('recommendations:culturalHeader')} style={styles.contentCard}>
+              {rec.cultural.map((item, idx) => (
+                <View key={idx} style={styles.listItem}>
+                  <Ionicons name="hand-left" size={18} color={theme.colors.warning} />
+                  <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
 
-        {activeTab === 'safety' && (
-          <Card title={t('recommendations:safetyHeader')} style={styles.contentCard}>
-            <View style={styles.listItem}>
-              <Ionicons name="shield-checkmark" size={18} color={theme.colors.primary} />
-              <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>
-                {t('recommendations:wearMask')}
-              </Text>
-            </View>
-            <View style={styles.listItem}>
-              <Ionicons name="sunny" size={18} color={theme.colors.warning} />
-              <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>
-                {t('recommendations:morningOrEvening')}
-              </Text>
-            </View>
-            {rec.safety.map((item, idx) => (
-              <View key={idx} style={styles.listItem}>
-                <Ionicons name="alert-circle" size={18} color={theme.colors.danger} />
-                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
+          {activeTab === 'safety' && (
+            <Card title={t('recommendations:safetyHeader')} style={styles.contentCard}>
+              <View style={styles.listItem}>
+                <Ionicons name="shield-checkmark" size={18} color={theme.colors.primary} />
+                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>
+                  {t('recommendations:wearMask')}
+                </Text>
               </View>
-            ))}
-          </Card>
-        )}
+              <View style={styles.listItem}>
+                <Ionicons name="sunny" size={18} color={theme.colors.warning} />
+                <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>
+                  {t('recommendations:morningOrEvening')}
+                </Text>
+              </View>
+              {rec.safety.map((item, idx) => (
+                <View key={idx} style={styles.listItem}>
+                  <Ionicons name="alert-circle" size={18} color={theme.colors.danger} />
+                  <Text style={[styles.itemText, { color: theme.colors.textPrimary }]}>{item}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
+        </AnimatedTabPane>
 
         {/* Share & Save PDF Actions */}
         <View style={styles.pdfActionRow}>
@@ -291,8 +319,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   tabScroll: {
+    paddingBottom: 6,
+  },
+  tabTrackRow: {
+    flexDirection: 'row',
     gap: 8,
-    paddingBottom: 12,
+    paddingBottom: 7,
+    position: 'relative',
   },
   tabChip: {
     flexDirection: 'row',

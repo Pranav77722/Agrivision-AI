@@ -551,6 +551,7 @@ export const ZoomableImageModal: React.FC<ZoomableImageModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
+      navigationBarTranslucent
       statusBarTranslucent
       onRequestClose={onClose}
     >

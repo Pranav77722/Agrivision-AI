@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
 import { Card } from '../../src/components/ui/Card';
-import { useTheme } from '../../src/hooks/useTheme';
+import { resolvePressOrigin, useTheme } from '../../src/hooks/useTheme';
 import { ThemeMode } from '../../src/store/themeStore';
 
 export default function ThemeSettingsScreen() {
@@ -44,7 +44,11 @@ export default function ThemeSettingsScreen() {
                     borderBottomColor: theme.colors.border,
                   },
                 ]}
-                onPress={() => theme.setThemeMode(opt.mode)}
+                onPress={(e) =>
+                  resolvePressOrigin(e, undefined, (origin) =>
+                    theme.requestThemeMode(opt.mode, origin)
+                  )
+                }
               >
                 <View style={styles.left}>
                   <Ionicons name={opt.icon} size={22} color={theme.colors.primary} />

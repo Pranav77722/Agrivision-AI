@@ -2,7 +2,7 @@
 
 > **ML-Powered Crop Pathology, Grad-CAM Explainability, Yield Forecasting & Agronomic Advisory Platform for Indian Farmers**
 
-[![GitHub Release](https://img.shields.io/badge/Release-v1.0%20APK-1B5E20.svg?logo=android)](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0)
+[![GitHub Release](https://img.shields.io/badge/Release-v1.0.1%20APK-1B5E20.svg?logo=android)](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0.1)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg?logo=python)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com)
 [![React Native Expo](https://img.shields.io/badge/Expo-SDK%2058-000000.svg?logo=expo)](https://expo.dev)
@@ -14,11 +14,11 @@ Agrivision AI+ is a full-stack mobile and FastAPI precision agriculture applicat
 
 ---
 
-## 📱 Download Android App (v1.0)
+## 📱 Download Android App (v1.0.1)
 
-- **GitHub Release Page:** https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0
-- **Direct APK Download:** https://github.com/Pranav77722/Agrivision-AI/releases/download/v1.0/Agrivision-AI-Plus-v1.0.0.apk
-- **Package ID:** `com.agrivision.ai` | **Version:** `1.0.0` (`arm64-v8a`, Android 7.0+)
+- **GitHub Release Page:** https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0.1
+- **Direct APK Download:** https://github.com/Pranav77722/Agrivision-AI/releases/download/v1.0.1/Agrivision-AI-Plus-v1.0.1.apk
+- **Package ID:** `com.agrivision.ai` | **Version:** `1.0.1` (`versionCode: 2`, `arm64-v8a`, Android 7.0+)
 
 ---
 
@@ -149,7 +149,7 @@ Agrivision-AI/
 ├── docs/                        # Architecture, schema & deployment references
 ├── Tomato Leaf/                 # Sample tomato leaf test images (bacterial spot, leaf mold, powdery mildew)
 ├── firestore.rules, storage.rules, firebase.json
-└── Agrivision-AI-Plus-v1.0.0.apk
+└── Agrivision-AI-Plus-v1.0.1.apk
 ```
 
 ---
@@ -159,7 +159,7 @@ Agrivision-AI/
 ### Prerequisites
 - **Python:** 3.11+
 - **Node.js:** 18+ & npm
-- **Expo Go** (for development) or Android APK from [Releases v1.0](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0)
+- **Expo Dev Client / Expo Go** (for development) or Android APK from [Releases v1.0.1](https://github.com/Pranav77722/Agrivision-AI/releases/tag/v1.0.1)
 
 ### 1. Backend Setup (`backend/`)
 

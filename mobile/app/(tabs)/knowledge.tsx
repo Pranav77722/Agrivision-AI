@@ -5,10 +5,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Modal,
   Linking,
-  Platform,
 } from 'react-native';
+import { ScrollView as HorizontalScrollView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +17,13 @@ import { Card } from '../../src/components/ui/Card';
 import { Input } from '../../src/components/ui/Input';
 import { Badge } from '../../src/components/ui/Badge';
 import { Button } from '../../src/components/ui/Button';
+import { Modal } from '../../src/components/ui/Modal';
 import { ThemeToggle } from '../../src/components/common/ThemeToggle';
+import {
+  AnimatedTabPane,
+  SlidingUnderline,
+  useChipRects,
+} from '../../src/components/common/TabTransition';
 import { knowledgeService, REAL_KNOWLEDGE_ARTICLES } from '../../src/services/knowledgeService';
 import { KnowledgeArticle } from '../../src/types';
 import { useTheme } from '../../src/hooks/useTheme';
@@ -29,6 +34,8 @@ export default function KnowledgeTabScreen() {
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [categoryDirection, setCategoryDirection] = useState(0);
+  const { chipRects, registerChipLayout } = useChipRects();
   const [articles, setArticles] = useState<KnowledgeArticle[]>(REAL_KNOWLEDGE_ARTICLES);
   const [refreshing, setRefreshing] = useState(false);
   const [activeArticle, setActiveArticle] = useState<KnowledgeArticle | null>(null);
@@ -41,6 +48,14 @@ export default function KnowledgeTabScreen() {
     { id: 'water', label: 'Irrigation', icon: 'water-outline' as const },
     { id: 'schemes', label: 'Govt Schemes', icon: 'ribbon-outline' as const },
   ];
+
+  const handleSelectCategory = (nextCat: string) => {
+    if (nextCat === selectedCategory) return;
+    const prevIdx = categories.findIndex((c) => c.id === selectedCategory);
+    const nextIdx = categories.findIndex((c) => c.id === nextCat);
+    setCategoryDirection(nextIdx >= prevIdx ? 1 : -1);
+    setSelectedCategory(nextCat);
+  };
 
   const loadArticles = async () => {
     try {
@@ -145,43 +160,54 @@ export default function KnowledgeTabScreen() {
         />
 
         {/* Category Horizontal Filter */}
-        <ScrollView
+        <HorizontalScrollView
           horizontal
           contentContainerStyle={styles.categoryScroll}
           showsHorizontalScrollIndicator={false}
         >
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat.id;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                activeOpacity={0.8}
-                style={[
-                  styles.categoryChip,
-                  {
-                    backgroundColor: isSelected ? accentGreen : cardSurface,
-                    borderColor: isSelected ? accentGreen : subtleBorder,
-                  },
-                ]}
-                onPress={() => setSelectedCategory(cat.id)}
-              >
-                <Ionicons
-                  name={cat.icon}
-                  size={16}
-                  color={isSelected ? '#FFFFFF' : accentGreen}
-                />
-                <Text
+          <View style={styles.categoryTrackRow}>
+            {categories.map((cat) => {
+              const isSelected = selectedCategory === cat.id;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isSelected }}
+                  activeOpacity={0.8}
                   style={[
-                    styles.categoryChipText,
-                    { color: isSelected ? '#FFFFFF' : headingColor },
+                    styles.categoryChip,
+                    {
+                      backgroundColor: isSelected ? accentGreen : cardSurface,
+                      borderColor: isSelected ? accentGreen : subtleBorder,
+                    },
                   ]}
+                  onLayout={registerChipLayout(cat.id)}
+                  onPress={() => handleSelectCategory(cat.id)}
                 >
-                  {cat.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <Ionicons
+                    name={cat.icon}
+                    size={16}
+                    color={isSelected ? '#FFFFFF' : accentGreen}
+                  />
+                  <Text
+                    style={[
+                      styles.categoryChipText,
+                      { color: isSelected ? '#FFFFFF' : headingColor },
+                    ]}
+                  >
+                    {cat.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <SlidingUnderline
+              activeRect={chipRects[selectedCategory]}
+              bottomOffset={4}
+              color={accentGreen}
+              height={3}
+            />
+          </View>
+        </HorizontalScrollView>
 
         {/* Section Header */}
         <View style={styles.sectionHeader}>
@@ -200,221 +226,227 @@ export default function KnowledgeTabScreen() {
           </View>
         </View>
 
-        {filteredArticles.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              {
-                backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC',
-                borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
-              },
-            ]}
-          >
+        <AnimatedTabPane direction={categoryDirection} paneKey={selectedCategory}>
+          {filteredArticles.length === 0 ? (
             <View
               style={[
-                styles.emptyIconCircle,
-                { backgroundColor: theme.isDark ? '#14532D' : '#FFFFFF' },
+                styles.emptyCard,
+                {
+                  backgroundColor: theme.isDark ? '#0F2217' : '#E8F3EC',
+                  borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
+                },
               ]}
             >
-              <Ionicons
-                name="document-text-outline"
-                size={26}
-                color={theme.isDark ? '#4ADE80' : '#14532D'}
-              />
+              <View
+                style={[
+                  styles.emptyIconCircle,
+                  { backgroundColor: theme.isDark ? '#14532D' : '#FFFFFF' },
+                ]}
+              >
+                <Ionicons
+                  name="document-text-outline"
+                  size={26}
+                  color={theme.isDark ? '#4ADE80' : '#14532D'}
+                />
+              </View>
+              <Text style={[styles.emptyText, { color: subtextColor }]}>
+                {t('knowledge:noBookmarks', { defaultValue: 'No articles found matching your query.' })}
+              </Text>
             </View>
-            <Text style={[styles.emptyText, { color: subtextColor }]}>
-              {t('knowledge:noBookmarks', { defaultValue: 'No articles found matching your query.' })}
-            </Text>
-          </View>
-        ) : (
-          filteredArticles.map((article) => (
-            <TouchableOpacity
-              key={article.id}
-              activeOpacity={0.88}
-              onPress={() => setActiveArticle(article)}
-            >
-              <Card style={[styles.articleCard, { borderColor: subtleBorder }]}>
-                <View style={styles.articleHeader}>
-                  <View style={styles.badgeRow}>
-                    <Badge
-                      label={article.category.toUpperCase()}
-                      variant="info"
-                    />
-                    {article.sourceAuthority && (
-                      <View
-                        style={[
-                          styles.authorityPill,
-                          {
-                            backgroundColor: theme.isDark ? '#0B2918' : '#E8F3EC',
-                            borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name="shield-checkmark"
-                          size={11}
-                          color={theme.isDark ? '#4ADE80' : '#14532D'}
-                        />
-                        <Text
-                          numberOfLines={1}
+          ) : (
+            filteredArticles.map((article) => (
+              <TouchableOpacity
+                key={article.id}
+                activeOpacity={0.88}
+                onPress={() => setActiveArticle(article)}
+              >
+                <Card style={[styles.articleCard, { borderColor: subtleBorder }]}>
+                  <View style={styles.articleHeader}>
+                    <View style={styles.badgeRow}>
+                      <Badge
+                        label={article.category.toUpperCase()}
+                        variant="info"
+                      />
+                      {article.sourceAuthority && (
+                        <View
                           style={[
-                            styles.authorityText,
-                            { color: theme.isDark ? '#4ADE80' : '#14532D' },
+                            styles.authorityPill,
+                            {
+                              backgroundColor: theme.isDark ? '#0B2918' : '#E8F3EC',
+                              borderColor: theme.isDark ? '#27523A' : '#B7D6C2',
+                            },
                           ]}
                         >
-                          {article.sourceAuthority}
-                        </Text>
-                      </View>
-                    )}
+                          <Ionicons
+                            name="shield-checkmark"
+                            size={11}
+                            color={theme.isDark ? '#4ADE80' : '#14532D'}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.authorityText,
+                              { color: theme.isDark ? '#4ADE80' : '#14532D' },
+                            ]}
+                          >
+                            {article.sourceAuthority}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      onPress={() => toggleBookmark(article.id)}
+                    >
+                      <Ionicons
+                        name={article.isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                        size={21}
+                        color={article.isBookmarked ? accentGreen : theme.colors.textMuted}
+                      />
+                    </TouchableOpacity>
                   </View>
 
-                  <TouchableOpacity
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    onPress={() => toggleBookmark(article.id)}
-                  >
-                    <Ionicons
-                      name={article.isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                      size={21}
-                      color={article.isBookmarked ? accentGreen : theme.colors.textMuted}
-                    />
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.articleTitle, { color: headingColor }]}>
-                  {article.title}
-                </Text>
-                <Text
-                  numberOfLines={3}
-                  style={[styles.articleSummary, { color: subtextColor }]}>
-                  {article.summary}
-                </Text>
-
-                <View style={styles.articleFooter}>
-                  <View style={styles.readTimeRow}>
-                    <Ionicons name="time-outline" size={14} color={theme.colors.textMuted} />
-                    <Text style={[styles.readTimeText, { color: theme.colors.textMuted }]}>
-                      {t('knowledge:readTime', { minutes: article.readTimeMinutes, defaultValue: `${article.readTimeMinutes} min read` })}
-                    </Text>
-                    {article.sourceName && (
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.sourceNameText, { color: theme.colors.textMuted }]}
-                      >
-                        • {article.sourceName}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={[styles.readLink, { color: accentGreen }]}>
-                    Read Guide →
+                  <Text style={[styles.articleTitle, { color: headingColor }]}>
+                    {article.title}
                   </Text>
-                </View>
-              </Card>
-            </TouchableOpacity>
-          ))
-        )}
+                  <Text
+                    numberOfLines={3}
+                    style={[styles.articleSummary, { color: subtextColor }]}>
+                    {article.summary}
+                  </Text>
+
+                  <View style={styles.articleFooter}>
+                    <View style={styles.readTimeRow}>
+                      <Ionicons name="time-outline" size={14} color={theme.colors.textMuted} />
+                      <Text style={[styles.readTimeText, { color: theme.colors.textMuted }]}>
+                        {t('knowledge:readTime', { minutes: article.readTimeMinutes, defaultValue: `${article.readTimeMinutes} min read` })}
+                      </Text>
+                      {article.sourceName && (
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.sourceNameText, { color: theme.colors.textMuted }]}
+                        >
+                          • {article.sourceName}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={[styles.readLink, { color: accentGreen }]}>
+                      Read Guide →
+                    </Text>
+                  </View>
+                </Card>
+              </TouchableOpacity>
+            ))
+          )}
+        </AnimatedTabPane>
       </Container>
 
       {/* Full Article Reader Modal */}
       <Modal
-        animationType="slide"
-        transparent
-        visible={!!activeArticle}
-        onRequestClose={() => setActiveArticle(null)}
-      >
-        <View style={styles.readerBackdrop}>
-          <View
-            style={[
-              styles.readerModal,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            {/* Modal Header */}
-            <View style={styles.readerHeader}>
-              <View style={styles.readerHeaderBadgeRow}>
-                <Badge label={activeArticle?.category.toUpperCase() || 'GUIDE'} variant="info" />
-                {activeArticle?.sourceAuthority && (
-                  <View style={styles.readerAuthPill}>
-                    <Ionicons name="shield-checkmark" size={12} color="#15803D" />
-                    <Text numberOfLines={1} style={styles.readerAuthText}>
-                      {activeArticle.sourceAuthority}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <TouchableOpacity
+        bodyStyle={styles.readerBodyWrap}
+        contentStyle={styles.readerSheet}
+        headerLeft={
+          <View style={styles.readerHeaderBadgeRow}>
+            <Badge label={activeArticle?.category.toUpperCase() || 'GUIDE'} variant="info" />
+            {activeArticle?.sourceAuthority && (
+              <View
                 style={[
-                  styles.closeBtn,
-                  { backgroundColor: theme.isDark ? '#334155' : '#F1F5F9' },
+                  styles.readerAuthPill,
+                  { backgroundColor: theme.isDark ? '#0B2918' : '#DCFCE7' },
                 ]}
-                onPress={() => setActiveArticle(null)}
               >
-                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Scrollable Article Content */}
-            <ScrollView
-              contentContainerStyle={styles.readerScroll}
-              showsVerticalScrollIndicator={true}
-            >
-              <Text style={[styles.readerTitle, { color: theme.colors.textPrimary }]}>
-                {activeArticle?.title}
-              </Text>
-
-              {/* Source Card */}
-              {activeArticle?.sourceName && (
-                <View
+                <Ionicons
+                  name="shield-checkmark"
+                  size={12}
+                  color={theme.isDark ? '#4ADE80' : '#15803D'}
+                />
+                <Text
+                  numberOfLines={1}
                   style={[
-                    styles.sourceCard,
-                    {
-                      backgroundColor: theme.isDark ? '#1E293B' : '#F0FDF4',
-                      borderColor: theme.isDark ? '#334155' : '#BBF7D0',
-                    },
+                    styles.readerAuthText,
+                    { color: theme.isDark ? '#4ADE80' : '#15803D' },
                   ]}
                 >
-                  <View style={styles.sourceCardHeader}>
-                    <Ionicons name="globe-outline" size={16} color={theme.colors.primary} />
-                    <Text style={[styles.sourceCardTitle, { color: theme.colors.primary }]}>
-                      Official Research Source
-                    </Text>
-                  </View>
-                  <Text style={[styles.sourceCardName, { color: theme.colors.textPrimary }]}>
-                    {activeArticle.sourceName}
-                  </Text>
-                  {activeArticle.sourceUrl && (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      style={styles.openWebBtn}
-                      onPress={() => handleOpenSource(activeArticle.sourceUrl)}
-                    >
-                      <Ionicons name="open-outline" size={14} color="#15803D" />
-                      <Text style={styles.openWebText}>Open Official Portal ↗</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              {/* Body Content */}
-              <Text style={[styles.readerBody, { color: theme.colors.textPrimary }]}>
-                {activeArticle?.content}
-              </Text>
-
-              {/* Official Website Button */}
-              {activeArticle?.sourceUrl && (
-                <Button
-                  icon={<Ionicons name="globe" size={18} color="#FFFFFF" />}
-                  style={styles.officialBtn}
-                  title="Visit Official Website / Portal ↗"
-                  onPress={() => handleOpenSource(activeArticle.sourceUrl)}
-                />
-              )}
-            </ScrollView>
+                  {activeArticle.sourceAuthority}
+                </Text>
+              </View>
+            )}
           </View>
-        </View>
+        }
+        maxHeightPct="90%"
+        maxWidth={640}
+        variant="sheet"
+        visible={!!activeArticle}
+        onClose={() => setActiveArticle(null)}
+      >
+        <ScrollView
+          contentContainerStyle={styles.readerScroll}
+          showsVerticalScrollIndicator={true}
+        >
+          <Text style={[styles.readerTitle, { color: theme.colors.textPrimary }]}>
+            {activeArticle?.title}
+          </Text>
+
+          {/* Source Card */}
+          {activeArticle?.sourceName && (
+            <View
+              style={[
+                styles.sourceCard,
+                {
+                  backgroundColor: theme.isDark ? '#0F2217' : '#F0FDF4',
+                  borderColor: theme.isDark ? '#27523A' : '#BBF7D0',
+                },
+              ]}
+            >
+              <View style={styles.sourceCardHeader}>
+                <Ionicons name="globe-outline" size={16} color={theme.colors.primary} />
+                <Text style={[styles.sourceCardTitle, { color: theme.colors.primary }]}>
+                  Official Research Source
+                </Text>
+              </View>
+              <Text style={[styles.sourceCardName, { color: theme.colors.textPrimary }]}>
+                {activeArticle.sourceName}
+              </Text>
+              {activeArticle.sourceUrl && (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={styles.openWebBtn}
+                  onPress={() => handleOpenSource(activeArticle.sourceUrl)}
+                >
+                  <Ionicons
+                    name="open-outline"
+                    size={14}
+                    color={theme.isDark ? '#4ADE80' : '#15803D'}
+                  />
+                  <Text
+                    style={[
+                      styles.openWebText,
+                      { color: theme.isDark ? '#4ADE80' : '#15803D' },
+                    ]}
+                  >
+                    Open Official Portal ↗
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          {/* Body Content */}
+          <Text style={[styles.readerBody, { color: theme.colors.textPrimary }]}>
+            {activeArticle?.content}
+          </Text>
+
+          {/* Official Website Button */}
+          {activeArticle?.sourceUrl && (
+            <Button
+              icon={<Ionicons name="globe" size={18} color="#FFFFFF" />}
+              style={styles.officialBtn}
+              title="Visit Official Website / Portal ↗"
+              onPress={() => handleOpenSource(activeArticle.sourceUrl)}
+            />
+          )}
+        </ScrollView>
       </Modal>
     </SafeArea>
   );
@@ -455,9 +487,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   categoryScroll: {
-    gap: 8,
     paddingVertical: 2,
-    paddingBottom: 6,
+    paddingBottom: 2,
+  },
+  categoryTrackRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 7,
+    position: 'relative',
   },
   categoryChip: {
     flexDirection: 'row',
@@ -586,49 +623,23 @@ const styles = StyleSheet.create({
   },
 
   // Reader Modal Styles
-  readerBackdrop: {
+  readerSheet: {
+    height: '86%',
+  },
+  readerBodyWrap: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'flex-end',
-  },
-  readerModal: {
-    height: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -8 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 20,
-      },
-    }),
-  },
-  readerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(150, 150, 150, 0.15)',
   },
   readerHeaderBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     flex: 1,
+    flexWrap: 'wrap',
   },
   readerAuthPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -636,18 +647,11 @@ const styles = StyleSheet.create({
   readerAuthText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#15803D',
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   readerScroll: {
-    paddingVertical: 18,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
   readerTitle: {
     fontSize: 20,

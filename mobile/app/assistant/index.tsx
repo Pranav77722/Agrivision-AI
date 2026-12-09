@@ -13,7 +13,6 @@ import {
   Alert,
   Share,
   Dimensions,
-  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +20,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
+  cancelAnimation,
+  interpolate,
   useAnimatedKeyboard,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -32,6 +34,7 @@ import Animated, {
 import i18n from '../../src/i18n';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Header } from '../../src/components/layout/Header';
+import { Modal } from '../../src/components/ui/Modal';
 import {
   AssistantLanguage,
   AssistantStage,
@@ -382,6 +385,7 @@ export default function AssistantScreen() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const user = useAuthStore((s) => s.user);
   const flatListRef = useRef<React.ComponentRef<typeof FlatList<ChatMessage>>>(null);
   const outerContainerRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -408,6 +412,36 @@ export default function AssistantScreen() {
   });
   const closedHeightSV = useSharedValue(0);
   const currentHeightSV = useSharedValue(0);
+  const entryProgress = useSharedValue(reducedMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(entryProgress);
+      entryProgress.set(1);
+      return;
+    }
+
+    entryProgress.set(0);
+    entryProgress.set(
+      withTiming(1, {
+        duration: 280,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+      })
+    );
+
+    return () => {
+      cancelAnimation(entryProgress);
+    };
+  }, [reducedMotion, entryProgress]);
+
+  const screenEntryStyle = useAnimatedStyle(() => ({
+    flex: 1,
+    opacity: interpolate(entryProgress.value, [0, 1], [0.45, 1]),
+    transform: [
+      { translateY: interpolate(entryProgress.value, [0, 1], [16, 0]) },
+      { scale: interpolate(entryProgress.value, [0, 1], [0.985, 1]) },
+    ],
+  }));
 
   // Marathi is primary default response language for Kisan AI
   const [chatLang, setChatLang] = useState<AssistantLanguage>('mr');
@@ -945,6 +979,7 @@ export default function AssistantScreen() {
 
   return (
     <SafeArea style={{ ...styles.safeArea, backgroundColor: screenBg }}>
+      <Animated.View style={screenEntryStyle}>
       <Header
         showBack
         rightElement={
@@ -1586,189 +1621,153 @@ export default function AssistantScreen() {
           </Animated.View>
         </KeyboardAvoidingView>
       </View>
+      </Animated.View>
 
       {/* Firebase Previous Chats Drawer Modal */}
       <Modal
-        transparent
-        animationType="slide"
+        bodyStyle={styles.historyModalBody}
+        icon="chatbubbles-outline"
+        maxHeightPct="82%"
+        maxWidth={560}
+        subtitle={chatT('previousChatsSub')}
+        title={chatT('previousChats')}
+        variant="sheet"
         visible={showHistoryModal}
-        onRequestClose={() => setShowHistoryModal(false)}
+        onClose={() => setShowHistoryModal(false)}
       >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            activeOpacity={1}
-            style={styles.modalBackdrop}
-            onPress={() => setShowHistoryModal(false)}
-          />
-          <View
-            style={[
-              styles.modalSheet,
-              {
-                backgroundColor: screenBg,
-                borderColor: subtleBorder,
-                paddingBottom: Math.max(insets.bottom + 14, 22),
-              },
-            ]}
-          >
-            <View style={[styles.modalHandle, { backgroundColor: subtleBorder }]} />
+        <TouchableOpacity
+          activeOpacity={0.86}
+          style={[styles.modalNewChatBtn, { backgroundColor: accentGreen }]}
+          onPress={handleStartNewChat}
+        >
+          <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.modalNewChatBtnText}>{chatT('newChat')}</Text>
+        </TouchableOpacity>
 
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderText}>
-                <Text style={[styles.modalTitle, { color: theme.colors.textPrimary }]}>
-                  {chatT('previousChats')}
-                </Text>
-                <Text style={[styles.modalSubtitle, { color: theme.colors.textSecondary }]}>
-                  {chatT('previousChatsSub')}
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={[
-                  styles.modalCloseBtn,
-                  { backgroundColor: cardSurface, borderColor: subtleBorder },
-                ]}
-                onPress={() => setShowHistoryModal(false)}
-              >
-                <Ionicons name="close" size={18} color={theme.colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.86}
-              style={[styles.modalNewChatBtn, { backgroundColor: accentGreen }]}
-              onPress={handleStartNewChat}
+        <FlatList
+          data={savedSessions}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.sessionsListContent}
+          ListEmptyComponent={
+            <View
+              style={[
+                styles.emptySessionsBox,
+                { backgroundColor: cardSurface, borderColor: subtleBorder },
+              ]}
             >
-              <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.modalNewChatBtnText}>{chatT('newChat')}</Text>
-            </TouchableOpacity>
+              <Ionicons
+                name="chatbubbles-outline"
+                size={28}
+                color={theme.colors.textMuted}
+              />
+              <Text
+                style={[styles.emptySessionsText, { color: theme.colors.textSecondary }]}
+              >
+                {loadingHistory ? '...' : chatT('noPreviousChats')}
+              </Text>
+            </View>
+          }
+          renderItem={({ item: session }) => {
+            const isActive = session.id === activeSessionId;
+            const sessionLangLabel =
+              session.language === 'hi'
+                ? 'हिंदी'
+                : session.language === 'en'
+                  ? 'English'
+                  : 'मराठी';
+            const realMsgCount = session.messages.filter(
+              (m) => m.id !== 'welcome-01'
+            ).length;
 
-            <FlatList
-              data={savedSessions}
-              keyExtractor={(item) => item.id}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.sessionsListContent}
-              ListEmptyComponent={
-                <View
-                  style={[
-                    styles.emptySessionsBox,
-                    { backgroundColor: cardSurface, borderColor: subtleBorder },
-                  ]}
+            return (
+              <View
+                style={[
+                  styles.sessionCard,
+                  {
+                    backgroundColor: isActive
+                      ? theme.isDark
+                        ? '#0B2918'
+                        : '#E8F3EC'
+                      : cardSurface,
+                    borderColor: isActive ? accentGreen : subtleBorder,
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  style={styles.sessionCardBody}
+                  onPress={() => handleOpenSession(session)}
+                >
+                  <View style={styles.sessionTopRow}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.sessionTitle, { color: theme.colors.textPrimary }]}
+                    >
+                      {session.title}
+                    </Text>
+                    <View
+                      style={[
+                        styles.sessionLangBadge,
+                        {
+                          backgroundColor: theme.isDark ? '#14261C' : '#F2F6F3',
+                          borderColor: subtleBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.sessionLangText, { color: accentGreen }]}>
+                        {sessionLangLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {!!session.preview && (
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.sessionPreview,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      {session.preview}
+                    </Text>
+                  )}
+
+                  <View style={styles.sessionMetaRow}>
+                    <Text
+                      style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
+                    >
+                      {chatT('messagesCount', { count: realMsgCount })}
+                    </Text>
+                    <Text
+                      style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
+                    >
+                      •
+                    </Text>
+                    <Text
+                      style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
+                    >
+                      {formatDate(session.updatedAt, 'dd MMM, hh:mm a')}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={styles.sessionDeleteBtn}
+                  onPress={() => handleDeleteSession(session)}
                 >
                   <Ionicons
-                    name="chatbubbles-outline"
-                    size={28}
+                    name="trash-outline"
+                    size={17}
                     color={theme.colors.textMuted}
                   />
-                  <Text
-                    style={[styles.emptySessionsText, { color: theme.colors.textSecondary }]}
-                  >
-                    {loadingHistory ? '...' : chatT('noPreviousChats')}
-                  </Text>
-                </View>
-              }
-              renderItem={({ item: session }) => {
-                const isActive = session.id === activeSessionId;
-                const sessionLangLabel =
-                  session.language === 'hi'
-                    ? 'हिंदी'
-                    : session.language === 'en'
-                      ? 'English'
-                      : 'मराठी';
-                const realMsgCount = session.messages.filter(
-                  (m) => m.id !== 'welcome-01'
-                ).length;
-
-                return (
-                  <View
-                    style={[
-                      styles.sessionCard,
-                      {
-                        backgroundColor: isActive
-                          ? theme.isDark
-                            ? '#0B2918'
-                            : '#E8F3EC'
-                          : cardSurface,
-                        borderColor: isActive ? accentGreen : subtleBorder,
-                      },
-                    ]}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      style={styles.sessionCardBody}
-                      onPress={() => handleOpenSession(session)}
-                    >
-                      <View style={styles.sessionTopRow}>
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.sessionTitle, { color: theme.colors.textPrimary }]}
-                        >
-                          {session.title}
-                        </Text>
-                        <View
-                          style={[
-                            styles.sessionLangBadge,
-                            {
-                              backgroundColor: theme.isDark ? '#14261C' : '#F2F6F3',
-                              borderColor: subtleBorder,
-                            },
-                          ]}
-                        >
-                          <Text style={[styles.sessionLangText, { color: accentGreen }]}>
-                            {sessionLangLabel}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {!!session.preview && (
-                        <Text
-                          numberOfLines={2}
-                          style={[
-                            styles.sessionPreview,
-                            { color: theme.colors.textSecondary },
-                          ]}
-                        >
-                          {session.preview}
-                        </Text>
-                      )}
-
-                      <View style={styles.sessionMetaRow}>
-                        <Text
-                          style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
-                        >
-                          {chatT('messagesCount', { count: realMsgCount })}
-                        </Text>
-                        <Text
-                          style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
-                        >
-                          •
-                        </Text>
-                        <Text
-                          style={[styles.sessionMetaText, { color: theme.colors.textMuted }]}
-                        >
-                          {formatDate(session.updatedAt, 'dd MMM, hh:mm a')}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={styles.sessionDeleteBtn}
-                      onPress={() => handleDeleteSession(session)}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={17}
-                        color={theme.colors.textMuted}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                );
-              }}
-            />
-          </View>
-        </View>
+                </TouchableOpacity>
+              </View>
+            );
+          }}
+        />
       </Modal>
     </SafeArea>
   );
@@ -2215,58 +2214,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 1,
   },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalBackdrop: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  modalSheet: {
-    maxHeight: '78%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
-  modalHandle: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 12,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 10,
-  },
-  modalHeaderText: {
-    flex: 1,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  historyModalBody: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
   modalNewChatBtn: {
     flexDirection: 'row',

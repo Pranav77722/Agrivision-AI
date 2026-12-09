@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Pressable,
@@ -7,17 +7,20 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   SharedValue,
+  cancelAnimation,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
+import { TAB_ANIM_DURATION_MS } from '../common/TabTransition';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useTheme } from '../../hooks/useTheme';
 import { usePressScale } from '../../hooks/usePressScale';
@@ -83,13 +86,26 @@ interface PillPanValues {
   tabWidth: number;
   numTabs: number;
   activeIndex: number;
+  reducedMotion: boolean;
   isDragging: SharedValue<number>;
+  dragSnapTarget: SharedValue<number>;
   pillLift: SharedValue<number>;
   pillTranslateX: SharedValue<number>;
   pillProgress: SharedValue<number>;
   pillStretch: SharedValue<number>;
-  selectTabByIndex: (index: number) => void;
+  selectTabByIndex: (index: number, fromDrag?: boolean) => void;
 }
+
+const PILL_SPRING_CFG = {
+  damping: 26,
+  stiffness: 420,
+  mass: 0.55,
+};
+
+const PILL_TIMING_CFG = {
+  duration: TAB_ANIM_DURATION_MS,
+  easing: Easing.bezier(0.22, 1, 0.36, 1),
+};
 
 /** Builds a horizontal drag/slide gesture for tracking and snapping the tab pill. */
 function buildPillPanGesture(values: PillPanValues) {
@@ -97,7 +113,9 @@ function buildPillPanGesture(values: PillPanValues) {
     tabWidth,
     numTabs,
     activeIndex,
+    reducedMotion,
     isDragging,
+    dragSnapTarget,
     pillLift,
     pillTranslateX,
     pillProgress,
@@ -106,23 +124,29 @@ function buildPillPanGesture(values: PillPanValues) {
   } = values;
 
   return Gesture.Pan()
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-28, 28])
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-18, 18])
     .shouldCancelWhenOutside(false)
     .onStart((e) => {
       if (tabWidth <= 0 || numTabs <= 1) return;
       isDragging.value = 1;
-      pillLift.value = withSpring(1, { damping: 16, stiffness: 260 });
+      cancelAnimation(pillTranslateX);
+      cancelAnimation(pillProgress);
+      cancelAnimation(pillStretch);
+      cancelAnimation(pillLift);
+      pillLift.value = reducedMotion ? 0 : withSpring(1, { damping: 18, stiffness: 280 });
 
       const maxX = (numTabs - 1) * tabWidth;
       const rawX = e.x - TRACK_PADDING - tabWidth / 2;
       const clampedX = clampWorklet(rawX, 0, maxX);
 
-      pillTranslateX.value = withSpring(clampedX, {
-        damping: 20,
-        stiffness: 340,
-        mass: 0.45,
-      });
+      pillTranslateX.value = reducedMotion
+        ? clampedX
+        : withSpring(clampedX, {
+            damping: 22,
+            stiffness: 340,
+            mass: 0.45,
+          });
       pillProgress.value = clampedX / tabWidth;
     })
     .onUpdate((e) => {
@@ -139,7 +163,7 @@ function buildPillPanGesture(values: PillPanValues) {
 
       pillTranslateX.value = nextX;
       pillProgress.value = clampWorklet(nextX / tabWidth, 0, numTabs - 1);
-      pillStretch.value = clampWorklet(Math.abs(e.velocityX) / 2600, 0, 0.14);
+      pillStretch.value = clampWorklet(Math.abs(e.velocityX) / 2600, 0, 0.12);
     })
     .onEnd((e) => {
       if (tabWidth <= 0 || numTabs <= 1) return;
@@ -153,34 +177,37 @@ function buildPillPanGesture(values: PillPanValues) {
       const snapX = targetIdx * tabWidth;
 
       isDragging.value = 0;
-      pillTranslateX.value = withSpring(snapX, {
-        damping: 16,
-        stiffness: 210,
-        mass: 0.72,
-      });
-      pillProgress.value = withSpring(targetIdx, {
-        damping: 16,
-        stiffness: 210,
-        mass: 0.72,
-      });
-      pillStretch.value = withSpring(0, { damping: 14, stiffness: 200 });
-      pillLift.value = withSpring(0, { damping: 15, stiffness: 200 });
+      if (targetIdx !== activeIndex) {
+        dragSnapTarget.value = targetIdx;
+      }
+      if (reducedMotion) {
+        pillTranslateX.value = snapX;
+        pillProgress.value = targetIdx;
+        pillStretch.value = 0;
+        pillLift.value = 0;
+      } else {
+        pillTranslateX.value = withSpring(snapX, PILL_SPRING_CFG);
+        pillProgress.value = withSpring(targetIdx, PILL_SPRING_CFG);
+        pillStretch.value = withSpring(0, { damping: 18, stiffness: 240 });
+        pillLift.value = withSpring(0, { damping: 18, stiffness: 240 });
+      }
 
-      scheduleOnRN(selectTabByIndex, targetIdx);
+      scheduleOnRN(selectTabByIndex, targetIdx, true);
     })
     .onFinalize(() => {
       if (tabWidth <= 0 || isDragging.value === 0) return;
       isDragging.value = 0;
-      pillTranslateX.value = withSpring(activeIndex * tabWidth, {
-        damping: 17,
-        stiffness: 205,
-      });
-      pillProgress.value = withSpring(activeIndex, {
-        damping: 17,
-        stiffness: 205,
-      });
-      pillStretch.value = withSpring(0);
-      pillLift.value = withSpring(0);
+      if (reducedMotion) {
+        pillTranslateX.value = activeIndex * tabWidth;
+        pillProgress.value = activeIndex;
+        pillStretch.value = 0;
+        pillLift.value = 0;
+      } else {
+        pillTranslateX.value = withSpring(activeIndex * tabWidth, PILL_SPRING_CFG);
+        pillProgress.value = withSpring(activeIndex, PILL_SPRING_CFG);
+        pillStretch.value = withSpring(0, { damping: 18, stiffness: 240 });
+        pillLift.value = withSpring(0, { damping: 18, stiffness: 240 });
+      }
     });
 }
 
@@ -210,7 +237,7 @@ const TabItemButton: React.FC<TabItemButtonProps> = ({
   onPress,
   onLongPress,
 }) => {
-  const { animatedStyle: pressAnimStyle, onPressInHandler, onPressOutHandler } = usePressScale(0.9);
+  const { animatedStyle: pressAnimStyle, onPressInHandler, onPressOutHandler } = usePressScale(0.94);
 
   const iconAnimStyle = useAnimatedStyle(() => {
     const proximity = Math.max(0, 1 - Math.abs(pillProgress.value - index));
@@ -261,12 +288,9 @@ const TabItemButton: React.FC<TabItemButtonProps> = ({
         </Animated.View>
       </Animated.View>
       <Animated.Text
-        adjustsFontSizeToFit
-        minimumFontScale={0.82}
         numberOfLines={1}
         style={[
           styles.tabLabel,
-          { fontWeight: isFocused ? '700' : '600' },
           labelAnimStyle,
         ]}
       >
@@ -284,13 +308,18 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
   insets,
 }) => {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const { currentLanguage } = useLanguage();
   const [barWidth, setBarWidth] = useState(0);
+  const didInitLayoutRef = useRef(false);
+  const lastAnimatedIndexRef = useRef(state?.index ?? 0);
+  const prevTabWidthRef = useRef(0);
 
   const pillTranslateX = useSharedValue(0);
   const pillStretch = useSharedValue(0);
   const pillLift = useSharedValue(0);
   const isDragging = useSharedValue(0);
+  const dragSnapTarget = useSharedValue(-1);
   const pillProgress = useSharedValue(state?.index ?? 0);
 
   const routes = useMemo(() => state?.routes || [], [state?.routes]);
@@ -301,34 +330,72 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
       ? (barWidth - BORDER_WIDTH * 2 - TRACK_PADDING * 2) / numTabs
       : 0;
 
-  useEffect(() => {
-    if (tabWidth > 0) {
-      const targetX = activeIndex * tabWidth;
-      pillTranslateX.value = withSpring(targetX, {
-        damping: 17,
-        stiffness: 205,
-        mass: 0.75,
-      });
-      pillProgress.value = withSpring(activeIndex, {
-        damping: 17,
-        stiffness: 205,
-        mass: 0.75,
-      });
-      pillStretch.value = withSequence(
-        withTiming(0.08, { duration: 110 }),
-        withSpring(0, { damping: 14, stiffness: 220 })
-      );
-      pillLift.value = withSequence(
-        withTiming(1, { duration: 120 }),
-        withSpring(0, { damping: 14, stiffness: 200 })
-      );
-    }
-  }, [activeIndex, tabWidth, pillTranslateX, pillProgress, pillStretch, pillLift]);
+  const animatePillToIndex = useCallback(
+    (targetIdx: number) => {
+      if (tabWidth <= 0) return;
+      const targetX = targetIdx * tabWidth;
+      cancelAnimation(pillTranslateX);
+      cancelAnimation(pillProgress);
+      cancelAnimation(pillStretch);
+      cancelAnimation(pillLift);
 
-  const selectTabByIndex = useCallback(
+      if (reducedMotion) {
+        pillTranslateX.set(targetX);
+        pillProgress.set(targetIdx);
+        pillStretch.set(0);
+        pillLift.set(0);
+        return;
+      }
+
+      pillTranslateX.set(withTiming(targetX, PILL_TIMING_CFG));
+      pillProgress.set(withTiming(targetIdx, PILL_TIMING_CFG));
+      pillStretch.set(0);
+      pillLift.set(0);
+    },
+    [tabWidth, reducedMotion, pillTranslateX, pillProgress, pillStretch, pillLift]
+  );
+
+  useEffect(() => {
+    if (tabWidth <= 0) return;
+
+    // First layout or pure width measurement change: snap cleanly with zero splash bounce.
+    if (!didInitLayoutRef.current || Math.abs(prevTabWidthRef.current - tabWidth) > 0.5) {
+      didInitLayoutRef.current = true;
+      prevTabWidthRef.current = tabWidth;
+      lastAnimatedIndexRef.current = activeIndex;
+      pillTranslateX.set(activeIndex * tabWidth);
+      pillProgress.set(activeIndex);
+      pillStretch.set(0);
+      pillLift.set(0);
+      return;
+    }
+
+    if (lastAnimatedIndexRef.current === activeIndex) {
+      return;
+    }
+
+    lastAnimatedIndexRef.current = activeIndex;
+    if (dragSnapTarget.get() === activeIndex) {
+      dragSnapTarget.set(-1);
+      return;
+    }
+
+    animatePillToIndex(activeIndex);
+  }, [
+    activeIndex,
+    tabWidth,
+    animatePillToIndex,
+    pillTranslateX,
+    pillProgress,
+    pillStretch,
+    pillLift,
+    dragSnapTarget,
+  ]);
+
+  const navigateByIndex = useCallback(
     (index: number) => {
       const route = routes[index];
-      if (!route) return;
+      if (!route) return false;
 
       let event = { defaultPrevented: false };
       if (emitter?.emit) {
@@ -351,9 +418,25 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
         } else if (navigation && typeof navigation.navigate === 'function') {
           navigation.navigate(route.name);
         }
+        return true;
       }
+      return false;
     },
     [routes, emitter, navigation, activeIndex, navigateToTab]
+  );
+
+  const selectTabFromDrag = useCallback(
+    (index: number) => {
+      navigateByIndex(index);
+    },
+    [navigateByIndex]
+  );
+
+  const selectTabFromTap = useCallback(
+    (index: number) => {
+      navigateByIndex(index);
+    },
+    [navigateByIndex]
   );
 
   const emitTabLongPress = useCallback(
@@ -381,23 +464,27 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
         tabWidth,
         numTabs,
         activeIndex,
+        reducedMotion,
         isDragging,
+        dragSnapTarget,
         pillLift,
         pillTranslateX,
         pillProgress,
         pillStretch,
-        selectTabByIndex,
+        selectTabByIndex: selectTabFromDrag,
       }),
     [
       tabWidth,
       numTabs,
       activeIndex,
+      reducedMotion,
       isDragging,
+      dragSnapTarget,
       pillLift,
       pillTranslateX,
       pillProgress,
       pillStretch,
-      selectTabByIndex,
+      selectTabFromDrag,
     ]
   );
 
@@ -511,7 +598,7 @@ export const PillTabBar: React.FC<PillTabBarProps> = ({
                 label={label}
                 pillProgress={pillProgress}
                 onLongPress={() => emitTabLongPress(index)}
-                onPress={() => selectTabByIndex(index)}
+                onPress={() => selectTabFromTap(index)}
               />
             );
           })}
@@ -526,9 +613,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 14,
     right: 14,
+    alignItems: 'center',
     zIndex: 999,
   },
   pillContainer: {
+    width: '100%',
+    maxWidth: 560,
     height: 58,
     borderRadius: 29,
     borderWidth: BORDER_WIDTH,
@@ -553,6 +643,7 @@ const styles = StyleSheet.create({
     bottom: TRACK_PADDING,
     left: TRACK_PADDING,
     borderRadius: 23,
+    zIndex: 0,
   },
   slidingPill: {
     position: 'absolute',
@@ -560,6 +651,7 @@ const styles = StyleSheet.create({
     bottom: TRACK_PADDING,
     left: TRACK_PADDING,
     borderRadius: 23,
+    zIndex: 1,
     ...Platform.select({
       ios: {
         shadowColor: '#155D2B',
@@ -568,7 +660,7 @@ const styles = StyleSheet.create({
         shadowRadius: 5,
       },
       android: {
-        elevation: 2,
+        elevation: 0,
       },
     }),
   },
@@ -596,6 +688,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 10.5,
+    fontWeight: '700',
     lineHeight: 13,
     letterSpacing: -0.15,
   },

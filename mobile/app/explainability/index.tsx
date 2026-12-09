@@ -20,6 +20,10 @@ import { Badge } from '../../src/components/ui/Badge';
 import { ProgressBar } from '../../src/components/ui/ProgressBar';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import {
+  AnimatedTabPane,
+  SegmentedSlidingPill,
+} from '../../src/components/common/TabTransition';
+import {
   ImageViewMode,
   ZoomableImageModal,
 } from '../../src/components/diagnosis/ZoomableImageModal';
@@ -111,17 +115,22 @@ export default function ExplainabilityScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Toggle Mode Segmented Control */}
-        <View
-          style={[
+        <SegmentedSlidingPill
+          activeColor={theme.colors.primary}
+          activeIndex={viewMode === 'heatmap' ? 0 : 1}
+          containerStyle={[
             styles.toggleContainer,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
           ]}
+          optionCount={2}
+          padding={4}
+          pillStyle={styles.togglePill}
         >
           <TouchableOpacity
-            style={[
-              styles.toggleTab,
-              viewMode === 'heatmap' && { backgroundColor: theme.colors.primary },
-            ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'heatmap' }}
+            activeOpacity={0.85}
+            style={styles.toggleTab}
             onPress={() => setViewMode('heatmap')}
           >
             <Text
@@ -135,10 +144,10 @@ export default function ExplainabilityScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[
-              styles.toggleTab,
-              viewMode === 'original' && { backgroundColor: theme.colors.primary },
-            ]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'original' }}
+            activeOpacity={0.85}
+            style={styles.toggleTab}
             onPress={() => setViewMode('original')}
           >
             <Text
@@ -150,7 +159,7 @@ export default function ExplainabilityScreen() {
               {t('explainability:originalImage')}
             </Text>
           </TouchableOpacity>
-        </View>
+        </SegmentedSlidingPill>
 
         {/* Generate Grad-CAM button if older scan lacks distinct heatmap */}
         {!hasHeatmap && Boolean(originalUri) && (
@@ -184,35 +193,40 @@ export default function ExplainabilityScreen() {
         )}
 
         {/* Tappable Heatmap / Original Visual Display */}
-        <TouchableOpacity
-          activeOpacity={0.92}
-          accessibilityRole="button"
-          accessibilityLabel={t('diagnosis:tapToZoom', {
-            defaultValue: 'Tap photo to zoom',
-          })}
-          style={[
-            styles.imageCard,
-            { backgroundColor: theme.isDark ? '#0B1710' : '#E7F0E4' },
-          ]}
-          onPress={() => setZoomModalVisible(true)}
+        <AnimatedTabPane
+          direction={viewMode === 'heatmap' ? -1 : 1}
+          paneKey={viewMode}
         >
-          <Image
-            source={{ uri: activeImageUri }}
-            style={styles.leafImage}
-          />
-          {viewMode === 'heatmap' && hasHeatmap && (
-            <View pointerEvents="none" style={styles.heatmapLegend}>
-              <View style={[styles.legendBox, { backgroundColor: '#EF4444' }]} />
-              <Text style={styles.legendText}>{t('explainability:redZone')}</Text>
+          <TouchableOpacity
+            activeOpacity={0.92}
+            accessibilityRole="button"
+            accessibilityLabel={t('diagnosis:tapToZoom', {
+              defaultValue: 'Tap photo to zoom',
+            })}
+            style={[
+              styles.imageCard,
+              { backgroundColor: theme.isDark ? '#0B1710' : '#E7F0E4' },
+            ]}
+            onPress={() => setZoomModalVisible(true)}
+          >
+            <Image
+              source={{ uri: activeImageUri }}
+              style={styles.leafImage}
+            />
+            {viewMode === 'heatmap' && hasHeatmap && (
+              <View pointerEvents="none" style={styles.heatmapLegend}>
+                <View style={[styles.legendBox, { backgroundColor: '#EF4444' }]} />
+                <Text style={styles.legendText}>{t('explainability:redZone')}</Text>
+              </View>
+            )}
+            <View pointerEvents="none" style={styles.zoomHintPill}>
+              <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
+              <Text style={styles.zoomHintText}>
+                {t('diagnosis:tapToZoomShort', { defaultValue: 'Tap to Zoom' })}
+              </Text>
             </View>
-          )}
-          <View pointerEvents="none" style={styles.zoomHintPill}>
-            <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
-            <Text style={styles.zoomHintText}>
-              {t('diagnosis:tapToZoomShort', { defaultValue: 'Tap to Zoom' })}
-            </Text>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </AnimatedTabPane>
 
         {/* Model Explanation Card */}
         <Card
@@ -306,11 +320,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 16,
   },
+  togglePill: {
+    borderRadius: 20,
+  },
   toggleTab: {
     flex: 1,
     paddingVertical: 10,
     borderRadius: 20,
     alignItems: 'center',
+    zIndex: 2,
   },
   toggleText: {
     fontSize: 13,

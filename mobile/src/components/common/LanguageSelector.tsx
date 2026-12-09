@@ -5,11 +5,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   ViewStyle,
-  Modal,
-  Pressable,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Modal } from '../ui/Modal';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useTheme } from '../../hooks/useTheme';
 import { SupportedLanguage } from '../../i18n';
@@ -86,190 +84,130 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
 
         {/* Modal Sheet for Language Selection */}
         <Modal
-          animationType="fade"
-          transparent
+          icon="language"
+          maxWidth={400}
+          subtitle="Choose your preferred app language"
+          title="भाषा निवडा / Select Language"
+          variant="center"
           visible={modalVisible}
-          onRequestClose={() => setModalVisible(false)}
+          onClose={() => setModalVisible(false)}
         >
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setModalVisible(false)}
-          >
-            <View
-              style={[
-                styles.modalCard,
-                {
-                  backgroundColor: theme.isDark ? '#0F172A' : '#FFFFFF',
-                  borderColor: theme.colors.border,
-                },
-              ]}
-            >
-              {/* Modal Header */}
-              <View style={styles.modalHeader}>
-                <View style={styles.modalTitleRow}>
-                  <View
-                    style={[
-                      styles.modalIconWrap,
-                      { backgroundColor: theme.colors.primaryLight },
-                    ]}
-                  >
-                    <Ionicons name="language" size={20} color={theme.colors.primary} />
-                  </View>
-                  <View style={styles.modalTitleTextWrap}>
-                    <Text
-                      style={[
-                        styles.modalTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      भाषा निवडा / Select Language
-                    </Text>
-                    <Text
-                      style={[
-                        styles.modalSubtitle,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Choose your preferred app language
-                    </Text>
-                  </View>
-                </View>
+          {/* Language Options */}
+          <View style={styles.optionsList}>
+            {supportedLanguages.map((lang) => {
+              const isSelected = currentLanguage === lang.code;
+              const details = languageDetails[lang.code as SupportedLanguage];
 
+              return (
                 <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Close language selector"
+                  key={lang.code}
+                  activeOpacity={0.75}
                   style={[
-                    styles.closeBtn,
-                    { backgroundColor: theme.isDark ? '#334155' : '#F1F5F9' },
+                    styles.optionCard,
+                    {
+                      backgroundColor: isSelected
+                        ? (theme.isDark ? '#0B2918' : '#E8F3EC')
+                        : theme.colors.surfaceElevated,
+                      borderColor: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.border,
+                      borderWidth: isSelected ? 1.8 : 1,
+                    },
                   ]}
-                  onPress={() => setModalVisible(false)}
+                  onPress={() => handleSelectLanguage(lang.code as SupportedLanguage)}
                 >
-                  <Ionicons
-                    name="close"
-                    size={18}
-                    color={theme.colors.textSecondary}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              {/* Language Options */}
-              <View style={styles.optionsList}>
-                {supportedLanguages.map((lang) => {
-                  const isSelected = currentLanguage === lang.code;
-                  const details = languageDetails[lang.code as SupportedLanguage];
-
-                  return (
-                    <TouchableOpacity
-                      key={lang.code}
-                      activeOpacity={0.7}
+                  <View style={styles.optionLeft}>
+                    <View
                       style={[
-                        styles.optionCard,
+                        styles.langBadge,
                         {
                           backgroundColor: isSelected
-                            ? (theme.isDark ? '#064E3B' : '#DCFCE7')
-                            : (theme.isDark ? '#1E293B' : '#F8FAFC'),
-                          borderColor: isSelected
                             ? theme.colors.primary
-                            : (theme.isDark ? '#334155' : '#E2E8F0'),
-                          borderWidth: isSelected ? 1.8 : 1,
+                            : (theme.isDark ? '#21392C' : '#E2ECE5'),
                         },
                       ]}
-                      onPress={() => handleSelectLanguage(lang.code as SupportedLanguage)}
                     >
-                      <View style={styles.optionLeft}>
+                      <Text
+                        style={[
+                          styles.langBadgeText,
+                          {
+                            color: isSelected
+                              ? '#FFFFFF'
+                              : theme.colors.textPrimary,
+                          },
+                        ]}
+                      >
+                        {details.badge}
+                      </Text>
+                    </View>
+
+                    <View style={styles.optionInfo}>
+                      <View style={styles.nameRow}>
+                        <Text
+                          style={[
+                            styles.optionNativeName,
+                            {
+                              color: isSelected
+                                ? theme.colors.primary
+                                : theme.colors.textPrimary,
+                            },
+                          ]}
+                        >
+                          {lang.nativeName}
+                        </Text>
                         <View
                           style={[
-                            styles.langBadge,
+                            styles.tagBadge,
                             {
                               backgroundColor: isSelected
-                                ? theme.colors.primary
-                                : (theme.isDark ? '#334155' : '#E2E8F0'),
+                                ? (theme.isDark ? 'rgba(34, 197, 94, 0.16)' : 'rgba(20, 83, 45, 0.12)')
+                                : (theme.isDark ? 'rgba(157, 180, 165, 0.12)' : 'rgba(83, 103, 89, 0.1)'),
                             },
                           ]}
                         >
                           <Text
                             style={[
-                              styles.langBadgeText,
+                              styles.tagText,
                               {
                                 color: isSelected
-                                  ? '#FFFFFF'
-                                  : theme.colors.textPrimary,
+                                  ? theme.colors.primary
+                                  : theme.colors.textSecondary,
                               },
                             ]}
                           >
-                            {details.badge}
-                          </Text>
-                        </View>
-
-                        <View style={styles.optionInfo}>
-                          <View style={styles.nameRow}>
-                            <Text
-                              style={[
-                                styles.optionNativeName,
-                                {
-                                  color: isSelected
-                                    ? theme.colors.primary
-                                    : theme.colors.textPrimary,
-                                },
-                              ]}
-                            >
-                              {lang.nativeName}
-                            </Text>
-                            <View
-                              style={[
-                                styles.tagBadge,
-                                {
-                                  backgroundColor: isSelected
-                                    ? 'rgba(20, 83, 45, 0.12)'
-                                    : 'rgba(100, 116, 139, 0.1)',
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.tagText,
-                                  {
-                                    color: isSelected
-                                      ? theme.colors.primary
-                                      : theme.colors.textSecondary,
-                                  },
-                                ]}
-                              >
-                                {details.tag}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.optionDesc,
-                              { color: theme.colors.textSecondary },
-                            ]}
-                          >
-                            {details.description}
+                            {details.tag}
                           </Text>
                         </View>
                       </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.optionDesc,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        {details.description}
+                      </Text>
+                    </View>
+                  </View>
 
-                      <Ionicons
-                        name={
-                          isSelected
-                            ? 'checkmark-circle'
-                            : 'ellipse-outline'
-                        }
-                        size={22}
-                        color={
-                          isSelected
-                            ? theme.colors.primary
-                            : theme.colors.textMuted
-                        }
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          </Pressable>
+                  <Ionicons
+                    name={
+                      isSelected
+                        ? 'checkmark-circle'
+                        : 'ellipse-outline'
+                    }
+                    size={22}
+                    color={
+                      isSelected
+                        ? theme.colors.primary
+                        : theme.colors.textMuted
+                    }
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </Modal>
       </>
     );
@@ -316,8 +254,8 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                     backgroundColor: isSelected
                       ? theme.colors.primary
                       : theme.isDark
-                      ? '#334155'
-                      : '#E2E8F0',
+                      ? '#21392C'
+                      : '#E2ECE5',
                   },
                 ]}
               >
@@ -394,73 +332,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Modal Backdrop & Card
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 20,
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.25,
-        shadowRadius: 20,
-      },
-      android: {
-        elevation: 20,
-      },
-    }),
-  },
-  modalTitleTextWrap: {
-    flex: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  modalTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  modalIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
   // Options List
   optionsList: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
     gap: 10,
   },
   optionCard: {

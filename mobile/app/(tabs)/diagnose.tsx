@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Alert,
   Pressable,
   Platform,
 } from 'react-native';
+import { ScrollView as HorizontalScrollView } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -172,7 +172,7 @@ const TipsStrip: React.FC<TipsStripProps> = ({ title, tips, theme }) => {
         </Text>
       </View>
 
-      <ScrollView
+      <HorizontalScrollView
         horizontal
         contentContainerStyle={styles.tipsScroll}
         showsHorizontalScrollIndicator={false}
@@ -211,7 +211,7 @@ const TipsStrip: React.FC<TipsStripProps> = ({ title, tips, theme }) => {
             </Text>
           </View>
         ))}
-      </ScrollView>
+      </HorizontalScrollView>
     </View>
   );
 };
@@ -396,7 +396,7 @@ export default function DiagnoseTabScreen() {
           <Text style={[styles.sectionTitle, { color: headingColor }]}>
             {t('diagnosis:selectCrop')}
           </Text>
-          <ScrollView
+          <HorizontalScrollView
             horizontal
             contentContainerStyle={styles.cropScroll}
             showsHorizontalScrollIndicator={false}
@@ -417,7 +417,7 @@ export default function DiagnoseTabScreen() {
                 }}
               />
             ))}
-          </ScrollView>
+          </HorizontalScrollView>
         </View>
 
         {/* Compact Horizontal Tips Strip */}

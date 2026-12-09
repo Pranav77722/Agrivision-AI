@@ -14,6 +14,7 @@ import { SkeletonLoader } from '../../src/components/ui/SkeletonLoader';
 import { Card } from '../../src/components/ui/Card';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
 import { ThemeToggle } from '../../src/components/common/ThemeToggle';
+import { KisanAssistantFab } from '../../src/components/dashboard/KisanAssistantFab';
 import { weatherService, LiveWeatherData } from '../../src/services/weatherService';
 import { useAuthStore } from '../../src/store/authStore';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
@@ -158,7 +159,7 @@ export default function DashboardScreen() {
 
       <Container
         contentContainerStyle={{
-          paddingBottom: Math.max(insets.bottom + 116, 128),
+          paddingBottom: Math.max(insets.bottom + 150, 162),
         }}
         refreshing={refreshing}
         style={{ backgroundColor: screenBg }}
@@ -345,6 +346,8 @@ export default function DashboardScreen() {
           ))
         )}
       </Container>
+
+      <KisanAssistantFab onPress={() => router.push('/assistant' as any)} />
     </SafeArea>
   );
 }

@@ -7,7 +7,6 @@ import {
   Alert,
   Switch,
   Image,
-  Modal,
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -15,10 +14,16 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
+import {
+  TAB_ANIM_DURATION_MS,
+  TAB_ANIM_EASING,
+} from '../../src/components/common/TabTransition';
 import { SafeArea } from '../../src/components/layout/SafeArea';
 import { Container } from '../../src/components/layout/Container';
 import { Card } from '../../src/components/ui/Card';
@@ -26,11 +31,12 @@ import { Avatar } from '../../src/components/ui/Avatar';
 import { Button } from '../../src/components/ui/Button';
 import { Input } from '../../src/components/ui/Input';
 import { Divider } from '../../src/components/ui/Divider';
+import { Modal } from '../../src/components/ui/Modal';
 import { LanguageSelector } from '../../src/components/common/LanguageSelector';
 import { ThemeToggle } from '../../src/components/common/ThemeToggle';
 import { useAuthStore } from '../../src/store/authStore';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
-import { useTheme } from '../../src/hooks/useTheme';
+import { resolvePressOrigin, useTheme } from '../../src/hooks/useTheme';
 
 const CROP_CHOICES = [
   'Tomato',
@@ -64,16 +70,24 @@ export default function ProfileTabScreen() {
   const [editState, setEditState] = useState(user?.state || '');
   const [editAcres, setEditAcres] = useState(String(user?.totalAcres || 5));
   const [editCrops, setEditCrops] = useState<string[]>(user?.primaryCrops || ['Tomato', 'Wheat']);
+  const reducedMotion = useReducedMotion();
   const [segmentWidth, setSegmentWidth] = useState(0);
   const themeSlideProgress = useSharedValue(theme.isDark ? 1 : 0);
 
   useEffect(() => {
-    themeSlideProgress.value = withSpring(theme.isDark ? 1 : 0, {
-      damping: 18,
-      stiffness: 220,
-      mass: 0.75,
-    });
-  }, [theme.isDark, themeSlideProgress]);
+    const target = theme.isDark ? 1 : 0;
+    cancelAnimation(themeSlideProgress);
+    if (reducedMotion) {
+      themeSlideProgress.set(target);
+      return;
+    }
+    themeSlideProgress.set(
+      withTiming(target, {
+        duration: TAB_ANIM_DURATION_MS,
+        easing: TAB_ANIM_EASING,
+      })
+    );
+  }, [theme.isDark, reducedMotion, themeSlideProgress]);
 
   const themeOptionWidth = segmentWidth > 16 ? (segmentWidth - 2 - 8 - 4) / 2 : 0;
   const themeSegmentPillStyle = useAnimatedStyle(() => ({
@@ -299,7 +313,11 @@ export default function ProfileTabScreen() {
                 accessibilityState={{ selected: !theme.isDark }}
                 activeOpacity={0.8}
                 style={styles.themeModeBtn}
-                onPress={() => void theme.setThemeMode('light')}
+                onPress={(e) =>
+                  resolvePressOrigin(e, undefined, (origin) =>
+                    theme.requestThemeMode('light', origin)
+                  )
+                }
               >
                 <Ionicons
                   color={!theme.isDark ? theme.colors.white : '#D97706'}
@@ -324,7 +342,11 @@ export default function ProfileTabScreen() {
                 accessibilityState={{ selected: theme.isDark }}
                 activeOpacity={0.8}
                 style={styles.themeModeBtn}
-                onPress={() => void theme.setThemeMode('dark')}
+                onPress={(e) =>
+                  resolvePressOrigin(e, undefined, (origin) =>
+                    theme.requestThemeMode('dark', origin)
+                  )
+                }
               >
                 <Ionicons
                   color={theme.isDark ? theme.colors.white : theme.colors.textSecondary}
@@ -454,72 +476,133 @@ export default function ProfileTabScreen() {
 
       {/* Edit Farm Profile Modal */}
       <Modal
-        animationType="slide"
-        transparent
-        visible={editModalOpen}
-        onRequestClose={() => setEditModalOpen(false)}
-      >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
-          <View
-            style={{
-              backgroundColor: theme.colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              padding: 20,
-              maxHeight: '85%',
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary }}>
-                Edit Farm Profile
-              </Text>
-              <TouchableOpacity onPress={() => setEditModalOpen(false)}>
-                <Ionicons name="close" size={24} color={theme.colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <Input label="Full Name" value={editName} onChangeText={setEditName} />
-              <Input label="Mobile Number" keyboardType="phone-pad" value={editPhone} onChangeText={setEditPhone} />
-              <Input label="Village" value={editVillage} onChangeText={setEditVillage} />
-              <Input label="District" value={editDistrict} onChangeText={setEditDistrict} />
-              <Input label="State" value={editState} onChangeText={setEditState} />
-              <Input label="Total Acres" keyboardType="numeric" value={editAcres} onChangeText={setEditAcres} />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 }}>
-                Primary Crops
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-                {CROP_CHOICES.map((c) => {
-                  const sel = editCrops.includes(c);
-                  return (
-                    <TouchableOpacity
-                      key={c}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 18,
-                        backgroundColor: sel ? theme.colors.primary : theme.colors.background,
-                        borderWidth: 1,
-                        borderColor: sel ? theme.colors.primary : theme.colors.border,
-                      }}
-                      onPress={() => toggleEditCrop(c)}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: sel ? '#FFFFFF' : theme.colors.textSecondary }}>
-                        {sel ? '✓ ' : ''}{c}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <Button
-                loading={savingProfile}
-                size="lg"
-                title="Save to Firebase"
-                variant="primary"
-                onPress={handleSaveProfile}
-              />
-            </ScrollView>
+        footer={
+          <View style={styles.editFooterRow}>
+            <Button
+              size="lg"
+              style={styles.editCancelBtn}
+              title={t('common:cancel', { defaultValue: 'Cancel' })}
+              variant="outline"
+              onPress={() => setEditModalOpen(false)}
+            />
+            <Button
+              loading={savingProfile}
+              size="lg"
+              style={styles.editSaveBtn}
+              title={t('common:save', { defaultValue: 'Save' })}
+              variant="primary"
+              onPress={handleSaveProfile}
+            />
           </View>
-        </View>
+        }
+        icon="person-outline"
+        keyboardAware
+        maxHeightPct="88%"
+        maxWidth={560}
+        subtitle={t('profile:farmDetailsHeader', { defaultValue: 'Farm Profile' })}
+        title={t('profile:editProfile', { defaultValue: 'Edit Profile' })}
+        variant="sheet"
+        visible={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+      >
+        <ScrollView
+          contentContainerStyle={styles.editModalScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={[styles.editSectionLabel, { color: theme.colors.textSecondary }]}>
+            {t('profile:farmerName', { defaultValue: 'Farmer Name' })} &amp; Contact
+          </Text>
+          <Input
+            label={t('profile:farmerName', { defaultValue: 'Full Name' })}
+            value={editName}
+            onChangeText={setEditName}
+          />
+          <Input
+            keyboardType="phone-pad"
+            label={t('profile:phone', { defaultValue: 'Mobile Number' })}
+            value={editPhone}
+            onChangeText={setEditPhone}
+          />
+
+          <Text style={[styles.editSectionLabel, { color: theme.colors.textSecondary }]}>
+            {t('profile:farmDetailsHeader', { defaultValue: 'Farm Location & Area' })}
+          </Text>
+          <View style={styles.editTwoColRow}>
+            <View style={styles.editHalfField}>
+              <Input
+                label={t('profile:village', { defaultValue: 'Village' })}
+                value={editVillage}
+                onChangeText={setEditVillage}
+              />
+            </View>
+            <View style={styles.editHalfField}>
+              <Input
+                label={t('profile:district', { defaultValue: 'District' })}
+                value={editDistrict}
+                onChangeText={setEditDistrict}
+              />
+            </View>
+          </View>
+          <View style={styles.editTwoColRow}>
+            <View style={styles.editHalfField}>
+              <Input
+                label={t('profile:state', { defaultValue: 'State' })}
+                value={editState}
+                onChangeText={setEditState}
+              />
+            </View>
+            <View style={styles.editHalfField}>
+              <Input
+                keyboardType="numeric"
+                label={t('profile:totalAcres', { defaultValue: 'Total Acres' })}
+                value={editAcres}
+                onChangeText={setEditAcres}
+              />
+            </View>
+          </View>
+
+          <Text style={[styles.editSectionLabel, { color: theme.colors.textSecondary }]}>
+            {t('profile:primaryCrops', { defaultValue: 'Primary Crops' })}
+          </Text>
+          <View style={styles.editCropGrid}>
+            {CROP_CHOICES.map((c) => {
+              const sel = editCrops.includes(c);
+              return (
+                <TouchableOpacity
+                  key={c}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: sel }}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.editCropChip,
+                    {
+                      backgroundColor: sel
+                        ? theme.colors.primary
+                        : theme.colors.surfaceElevated,
+                      borderColor: sel ? theme.colors.primary : theme.colors.border,
+                    },
+                  ]}
+                  onPress={() => toggleEditCrop(c)}
+                >
+                  <Ionicons
+                    color={sel ? '#FFFFFF' : theme.colors.primary}
+                    name={sel ? 'checkmark-circle' : 'leaf-outline'}
+                    size={15}
+                  />
+                  <Text
+                    style={[
+                      styles.editCropChipText,
+                      { color: sel ? '#FFFFFF' : theme.colors.textPrimary },
+                    ]}
+                  >
+                    {c}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ScrollView>
       </Modal>
     </SafeArea>
   );
@@ -733,5 +816,54 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12,
     marginBottom: 8,
+  },
+  editModalScroll: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+  },
+  editSectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  editTwoColRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  editHalfField: {
+    flex: 1,
+  },
+  editCropGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 6,
+  },
+  editCropChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  editCropChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  editFooterRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  editCancelBtn: {
+    flex: 1,
+  },
+  editSaveBtn: {
+    flex: 1.5,
   },
 });

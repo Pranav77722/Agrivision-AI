@@ -9,9 +9,16 @@ import { Container } from '../../src/components/layout/Container';
 import { Input } from '../../src/components/ui/Input';
 import { DiagnosisCard } from '../../src/components/diagnosis/DiagnosisCard';
 import { EmptyState } from '../../src/components/common/EmptyState';
+import {
+  AnimatedTabPane,
+  SlidingUnderline,
+  useChipRects,
+} from '../../src/components/common/TabTransition';
 import { useDiagnosisStore } from '../../src/store/diagnosisStore';
 import { useTheme } from '../../src/hooks/useTheme';
 import { DiagnosisRecord } from '../../src/types';
+
+const FILTER_ORDER: ('all' | 'infected' | 'resolved')[] = ['all', 'infected', 'resolved'];
 
 export default function ArchiveScreen() {
   const { t } = useTranslation(['archive', 'common']);
@@ -24,7 +31,17 @@ export default function ArchiveScreen() {
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'infected' | 'resolved'>('all');
+  const [filterDirection, setFilterDirection] = useState(0);
+  const { chipRects, registerChipLayout } = useChipRects();
   const [refreshing, setRefreshing] = useState(false);
+
+  const handleSelectFilter = (nextFilter: 'all' | 'infected' | 'resolved') => {
+    if (nextFilter === filter) return;
+    const prevIdx = FILTER_ORDER.indexOf(filter);
+    const nextIdx = FILTER_ORDER.indexOf(nextFilter);
+    setFilterDirection(nextIdx >= prevIdx ? 1 : -1);
+    setFilter(nextFilter);
+  };
 
   useEffect(() => {
     syncFromFirebase();
@@ -100,6 +117,8 @@ export default function ArchiveScreen() {
         {/* Filter Chips */}
         <View style={styles.filterRow}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{ selected: filter === 'all' }}
             style={[
               styles.chip,
               {
@@ -107,7 +126,8 @@ export default function ArchiveScreen() {
                 borderColor: filter === 'all' ? theme.colors.primary : theme.colors.border,
               },
             ]}
-            onPress={() => setFilter('all')}
+            onLayout={registerChipLayout('all')}
+            onPress={() => handleSelectFilter('all')}
           >
             <Text
               style={[
@@ -120,6 +140,8 @@ export default function ArchiveScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{ selected: filter === 'infected' }}
             style={[
               styles.chip,
               {
@@ -127,7 +149,8 @@ export default function ArchiveScreen() {
                 borderColor: filter === 'infected' ? theme.colors.primary : theme.colors.border,
               },
             ]}
-            onPress={() => setFilter('infected')}
+            onLayout={registerChipLayout('infected')}
+            onPress={() => handleSelectFilter('infected')}
           >
             <Text
               style={[
@@ -140,6 +163,8 @@ export default function ArchiveScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{ selected: filter === 'resolved' }}
             style={[
               styles.chip,
               {
@@ -147,7 +172,8 @@ export default function ArchiveScreen() {
                 borderColor: filter === 'resolved' ? theme.colors.primary : theme.colors.border,
               },
             ]}
-            onPress={() => setFilter('resolved')}
+            onLayout={registerChipLayout('resolved')}
+            onPress={() => handleSelectFilter('resolved')}
           >
             <Text
               style={[
@@ -158,27 +184,36 @@ export default function ArchiveScreen() {
               {t('archive:filterResolved')}
             </Text>
           </TouchableOpacity>
+
+          <SlidingUnderline
+            activeRect={chipRects[filter]}
+            bottomOffset={4}
+            color={theme.colors.primary}
+            height={3}
+          />
         </View>
 
-        {filteredHistory.length === 0 ? (
-          <EmptyState
-            actionTitle="Scan Leaf"
-            description={t('archive:emptyArchiveDesc')}
-            icon="archive-outline"
-            title={t('archive:emptyArchiveTitle')}
-            onAction={() => router.push('/(tabs)/diagnose' as any)}
-          />
-        ) : (
-          filteredHistory.map((item) => (
-            <DiagnosisCard
-              key={item.id}
-              deleting={deletingId === item.id}
-              item={item}
-              onDelete={() => confirmDelete(item)}
-              onPress={() => router.push(`/diagnosis/${item.id}` as any)}
+        <AnimatedTabPane direction={filterDirection} paneKey={filter}>
+          {filteredHistory.length === 0 ? (
+            <EmptyState
+              actionTitle="Scan Leaf"
+              description={t('archive:emptyArchiveDesc')}
+              icon="archive-outline"
+              title={t('archive:emptyArchiveTitle')}
+              onAction={() => router.push('/(tabs)/diagnose' as any)}
             />
-          ))
-        )}
+          ) : (
+            filteredHistory.map((item) => (
+              <DiagnosisCard
+                key={item.id}
+                deleting={deletingId === item.id}
+                item={item}
+                onDelete={() => confirmDelete(item)}
+                onPress={() => router.push(`/diagnosis/${item.id}` as any)}
+              />
+            ))
+          )}
+        </AnimatedTabPane>
       </Container>
     </SafeArea>
   );
@@ -199,7 +234,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 14,
+    paddingBottom: 7,
+    marginBottom: 10,
+    position: 'relative',
   },
   chip: {
     paddingHorizontal: 14,
